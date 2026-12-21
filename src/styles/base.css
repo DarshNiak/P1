@@ -93,6 +93,7 @@ body.focus .page { max-width: 700px; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 .icon-btn svg { width: 22px; height: 22px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions > .grow { flex: 1; min-width: 200px; }
 .actions.end { justify-content: flex-end; }
 .spacer { flex: 1; }
 
@@ -311,3 +312,66 @@ p.err, .err.small { color: var(--risk); }
 }
 .notice:has(> svg) { display: flex; gap: 8px; align-items: flex-start; }
 .notice > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+
+/* ---- M1: pickers, 1:1, wins, points, lead */
+.member-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.member-pick button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; min-height: 40px; }
+.member-pick button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.scale { display: grid; gap: 6px; }
+.scale .label { font-size: var(--fs-sm); color: var(--text-2); font-weight: 600; }
+.scale-b { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scale-b button { min-height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-lg); cursor: pointer; }
+.scale-b button.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.scale-h { display: flex; justify-content: space-between; }
+.chipbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.chipbar .btn { border-radius: 999px; }
+.item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; }
+.list > li.item, .list > li > .item { padding: 10px 0; }
+.item .grow { flex: 1; min-width: 0; }
+.item .t { font-weight: 600; overflow-wrap: anywhere; }
+.item .s { color: var(--text-2); font-size: var(--fs-sm); }
+.item.done .t { text-decoration: line-through; color: var(--text-3); font-weight: 500; }
+.tickbox { width: 26px; height: 26px; flex: none; border-radius: 8px; border: 2px solid var(--border-strong); background: var(--surface); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--accent-ink); }
+.tickbox.on { background: var(--accent); border-color: var(--accent); }
+.tickbox svg { width: 16px; height: 16px; }
+.flag-old { color: var(--warn); } .flag-overdue { color: var(--risk); }
+.session-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-2); }
+.prompt { background: var(--accent-soft); color: var(--text); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+.prompt .grow { flex: 1; }
+.ask { background: var(--bench-soft); border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--fs-sm); }
+.session { display: grid; gap: 16px; grid-template-columns: 1fr; }
+body.full .session.with-context { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.finish-bar { position: sticky; bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom)); z-index: 5; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; box-shadow: var(--shadow-lg); }
+@media (min-width: 900px) { .finish-bar { bottom: 12px; } }
+.msg { white-space: pre-wrap; background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px; font-size: var(--fs-sm); margin: 0; font-family: inherit; }
+.nudge { display: grid; gap: 6px; padding: 12px 0; }
+.nudge + .nudge { border-top: 1px solid var(--border); }
+.nudge .t { font-weight: 650; }
+.nudge .why { color: var(--text-2); font-size: var(--fs-sm); }
+.nudge .actions { gap: 6px; }
+.prio { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 6px 0 0; }
+.score { font-size: 32px; font-weight: 750; line-height: 1; }
+.habit { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+.habit .s { color: var(--text-2); font-size: var(--fs-xs); }
+.habit .auto { font-size: var(--fs-xs); color: var(--text-3); margin-left: auto; white-space: nowrap; }
+.mindset h3 { margin: 4px 0; font-size: var(--fs-lg); }
+.pb-card h2 { font-size: var(--fs-md); margin: 14px 0 6px; }
+.pb-card ul, .pb-card ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.fab { position: fixed; right: 16px; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-lg); display: grid; place-items: center; cursor: pointer; z-index: 20; }
+.fab svg { width: 28px; height: 28px; }
+@media (min-width: 900px) { .fab { display: none; } }
+.type-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.type-pick button { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.type-pick button svg { width: 20px; height: 20px; color: var(--accent); }
+.win-size { font-size: var(--fs-xs); }
+.search-input { font-size: var(--fs-lg); }
+mark { background: var(--warn-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+.pc-only { display: none; }
+@media (min-width: 900px) { .pc-only { display: inline-grid; } }
+.item > svg, .row > svg:not(.chev) { width: 20px; height: 20px; flex: none; color: var(--text-3); }
+.item > svg { margin-top: 2px; }
+.prompt > svg, .timer svg { width: 18px; height: 18px; flex: none; vertical-align: -3px; }
+/* keep toasts above the 1:1 finish bar so they never cover Finish */
+body:has(.finish-bar) .toasts { bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { body:has(.finish-bar) .toasts { bottom: 84px; } }

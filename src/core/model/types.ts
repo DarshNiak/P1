@@ -109,11 +109,122 @@ export interface HolidayCalendar extends BaseRecord {
   peaks: PeakPeriod[];
 }
 
+// ---- M1: 1:1s, wins, open points, notes, lead coach, nudge state
+
+export type Scale5 = 1 | 2 | 3 | 4 | 5;
+export interface Pulse { mood?: Scale5; workload?: Scale5; stress?: Scale5; actualHours?: number }
+
+export interface OneOnOne extends BaseRecord {
+  type: 'oneOnOne';
+  withMemberId?: string;
+  withStakeholderId?: string;
+  date: ISODate;
+  /** When the session was started (ISO time), for the timer */
+  startedAt?: string;
+  minutes?: number;
+  status: 'draft' | 'done';
+  pulse: Pulse;
+  notes: string;
+  /** Records created during the session (points, wins, notes) */
+  createdIds: string[];
+  /** Open points ticked off during the session */
+  closedIds: string[];
+  nextDate?: ISODate;
+  summary?: string;
+}
+
+export type WinSize = 'small' | 'medium' | 'big';
+export type WinCategory = 'learning' | 'delivery' | 'helping' | 'initiative' | 'feedback' | 'certification' | 'behaviour' | 'other';
+export const WIN_CATEGORY_LABELS: Record<WinCategory, string> = {
+  learning: 'Learning', delivery: 'Delivery', helping: 'Helping others', initiative: 'Initiative',
+  feedback: 'Client / feedback', certification: 'Certification', behaviour: 'Behaviour', other: 'Other',
+};
+export const WIN_SIZE_LABELS: Record<WinSize, string> = { small: 'Small', medium: 'Medium', big: 'Big' };
+
+export interface Win extends BaseRecord {
+  type: 'win';
+  memberIds: string[];
+  date: ISODate;
+  title: string;
+  detail?: string;
+  link?: string;
+  size: WinSize;
+  category: WinCategory;
+  inReport: boolean;
+  sharedWithMember: boolean;
+  goalId?: string;
+}
+
+export type PointOwner = { kind: 'me' } | { kind: 'member'; id: string } | { kind: 'stakeholder'; id: string };
+export type PointAudience = 'team' | 'manager' | 'member' | 'private';
+export type PointStatus = 'open' | 'waiting' | 'done' | 'dropped';
+export const AUDIENCE_LABELS: Record<PointAudience, string> = { team: 'Team', manager: 'For my manager', member: 'With a member', private: 'Private' };
+export const POINT_STATUS_LABELS: Record<PointStatus, string> = { open: 'Open', waiting: 'Waiting', done: 'Done', dropped: 'Dropped' };
+
+export interface OpenPoint extends BaseRecord {
+  type: 'openPoint';
+  title: string;
+  detail?: string;
+  owner: PointOwner;
+  audience: PointAudience;
+  memberIds: string[];
+  due?: ISODate;
+  priority: 'normal' | 'high';
+  status: PointStatus;
+  source: 'oneOnOne' | 'managerOneOnOne' | 'meeting' | 'self' | 'ai';
+  sourceId?: string;
+  /** Last time it was followed up (manager points: R10) */
+  followedUpOn?: ISODate;
+  closedOn?: ISODate;
+  resolution?: string;
+}
+
+/** A free note about one or more members; "for next 1:1" puts it on that member's 1:1 agenda (ONE-11). */
+export interface Note extends BaseRecord {
+  type: 'note';
+  memberIds: string[];
+  date: ISODate;
+  text: string;
+  forOneOnOne: boolean;
+  /** The 1:1 in which it was discussed */
+  discussedIn?: string;
+}
+
+export interface LeadReflection extends BaseRecord {
+  type: 'leadReflection';
+  /** One per week: id is "reflection-<weekStart>" so two devices never make two */
+  weekStart: ISODate;
+  wentWell: string;
+  avoided: string;
+  nextWeek: string;
+  energy?: Scale5;
+  /** Habits ticked by hand (the app checks the others from data) */
+  habits: Record<string, boolean>;
+  /** The week's mindset card "try this" is done */
+  mindsetTried: boolean;
+  done: boolean;
+}
+
+/** Snoozed / dismissed nudges; id is "nudge-<key>" so every device shares one state per nudge. */
+export interface NudgeState extends BaseRecord {
+  type: 'nudgeState';
+  key: string;
+  snoozedUntil?: ISODate;
+  dismissedOn?: ISODate;
+  reason?: string;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
   stakeholder: Stakeholder;
   holidayCalendar: HolidayCalendar;
+  oneOnOne: OneOnOne;
+  win: Win;
+  openPoint: OpenPoint;
+  note: Note;
+  leadReflection: LeadReflection;
+  nudgeState: NudgeState;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

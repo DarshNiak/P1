@@ -1,6 +1,11 @@
 // The module registry (PRD §9.4). Adding a feature = add a folder under src/modules/ and one line here.
 import { match } from '../app/router';
+import { captureModule } from './capture';
 import { holidaysModule } from './holidays';
+import { leadModule } from './lead';
+import { oneOnOneModule } from './oneonone';
+import { pointsModule } from './points';
+import { winsModule } from './wins';
 import { membersModule } from './members';
 import { settingsModule } from './settings';
 import { stakeholdersModule } from './stakeholders';
@@ -10,7 +15,12 @@ import type { ModuleManifest, NavDef, RouteDef, TodayCardDef } from './types';
 export const MODULES: ModuleManifest[] = [
   todayModule,
   membersModule,
+  oneOnOneModule,
+  leadModule,
+  winsModule,
+  pointsModule,
   stakeholdersModule,
+  captureModule,
   holidaysModule,
   settingsModule,
 ];

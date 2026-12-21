@@ -52,6 +52,9 @@ async function setup(page) {
   await page.getByRole('heading', { name: /Good (morning|afternoon|evening), Test/ }).waitFor();
 }
 
+module.exports = { setup };
+if (require.main !== module) return;
+
 (async () => {
   const browser = await chromium.launch();
 

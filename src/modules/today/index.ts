@@ -1,5 +1,6 @@
 import type { ModuleManifest } from '../types';
-import { BackupReminder, SetupChecklist, TeamGlance, Today } from './Today';
+import { AgendaCard, HabitsToday, NudgesCard } from './Nudges';
+import { SetupChecklist, TeamGlance, Today } from './Today';
 
 export const todayModule: ModuleManifest = {
   id: 'today',
@@ -7,8 +8,10 @@ export const todayModule: ModuleManifest = {
   routes: [{ path: '/today', view: Today, title: 'Today' }],
   nav: [{ label: 'Today', icon: 'home', path: '/today', phone: 'tab', order: 10 }],
   todayCards: [
-    { id: 'setup', order: 10, view: SetupChecklist },
-    { id: 'backup', order: 20, view: BackupReminder },
-    { id: 'team', order: 30, view: TeamGlance },
+    { id: 'setup', order: 5, view: SetupChecklist },
+    { id: 'nudges', order: 10, view: NudgesCard },
+    { id: 'agenda', order: 20, view: AgendaCard },
+    { id: 'habits', order: 30, view: HabitsToday },
+    { id: 'team', order: 40, view: TeamGlance },
   ],
 };

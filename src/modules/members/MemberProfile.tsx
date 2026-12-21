@@ -1,4 +1,4 @@
-// Member profile (PRD MEM-05). M0 shows the master data; later modules add 1:1s, goals, learning, allocation…
+// Member profile (PRD MEM-05): the people side (1:1s, points, wins, notes), then the master data.
 import { useState } from 'preact/hooks';
 import { formatDate, formatMMDD, formatSpan, relativeDays, todayISO } from '../../core/dates';
 import { trackLabel, type Member } from '../../core/model/types';
@@ -9,6 +9,7 @@ import { Avatar, Card, Chip, Details, Empty } from '../../ui/bits';
 import { confirmDialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
+import { MemberActivity } from './MemberActivity';
 import { MemberForm } from './MemberForm';
 
 const RECOGNITION: Record<string, string> = { public: 'In public', private: 'In private', written: 'In writing' };
@@ -63,6 +64,8 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
           </div>
         </div>
       </section>
+
+      {!archived && <MemberActivity m={m} />}
 
       <div class="grid2">
         <Card title="Work">

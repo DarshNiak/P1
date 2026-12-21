@@ -1,5 +1,5 @@
-// npm run e2e → build, serve dist/ on a local port, run the browser smoke test (phone + desktop).
-// Pass --no-build to reuse dist/. Pass --sync for the cloud sync test: it builds against the local Firebase
+// npm run e2e → build, serve dist/ on a local port, run the browser tests (smoke = M0, m1 = 1:1s, wins, points,
+// lead), phone + desktop. Pass --no-build to reuse dist/, --only=m1 to run one script. Pass --sync for the cloud sync test: it builds against the local Firebase
 // emulators (start them first: npx firebase emulators:start --only auth,firestore --project demo-tc). Uses the Playwright that is installed on the machine (require('playwright')).
 const { spawn, spawnSync } = require('child_process');
 const http = require('http');
@@ -26,6 +26,12 @@ const server = http.createServer((req, res) => {
 });
 server.listen(0, '127.0.0.1', () => {
   const env = { ...process.env, URL: `http://127.0.0.1:${server.address().port}/` };
-  const smoke = spawn('node', [path.join(__dirname, sync ? 'sync.cjs' : 'smoke.cjs'), path.join(root, 'test-results')], { cwd: root, stdio: 'inherit', env });
-  smoke.on('exit', code => { server.close(); process.exit(code ?? 1); });
+  const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
+  const scripts = sync ? ['sync'] : only ? [only] : ['smoke', 'm1'];
+  const next = code => {
+    const s = scripts.shift();
+    if (code !== 0 || !s) { server.close(); process.exit(code ?? 1); }
+    spawn('node', [path.join(__dirname, s + '.cjs'), path.join(root, 'test-results')], { cwd: root, stdio: 'inherit', env }).on('exit', next);
+  };
+  next(0);
 });

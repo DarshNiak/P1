@@ -8,7 +8,8 @@ let seq = 0;
 
 export function toast(text: string, opts: { kind?: 'info' | 'error'; action?: ToastSpec['action']; ms?: number } = {}) {
   const t: ToastSpec = { id: ++seq, text, kind: opts.kind ?? 'info', action: opts.action };
-  toasts.value = [...toasts.value.slice(-2), t];
+  // the newest confirmation replaces the previous one (its Undo would undo the newest change anyway); errors stay
+  toasts.value = [...toasts.value.filter(x => x.kind === 'error').slice(-1), t];
   setTimeout(() => dismiss(t.id), opts.ms ?? (opts.action ? DEFAULTS.undoMs : 3500));
 }
 export function dismiss(id: number) { toasts.value = toasts.value.filter(t => t.id !== id); }

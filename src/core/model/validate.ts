@@ -2,7 +2,9 @@
 // normalise() fills defaults and trims; validate() returns human-readable problems (empty = fine).
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
-import type { AnyRecord, HolidayCalendar, Member, PersonalItem, Settings, Stakeholder } from './types';
+import type {
+  AnyRecord, HolidayCalendar, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+} from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const optStr = (v: unknown, max = 200): string | undefined => str(v, max) || undefined;
@@ -152,6 +154,128 @@ export function validateSettings(s: Fields<Settings>): string[] {
   return e;
 }
 
+// ---- M1 records
+const scale = (v: unknown): Scale5 | undefined => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? (n as Scale5) : undefined; };
+const ids = (v: unknown, max = 50): string[] => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x.length <= 64))].slice(0, max) : []);
+const oneOf = <T extends string>(v: unknown, all: readonly T[], dflt: T): T => (all.includes(v as T) ? (v as T) : dflt);
+
+export function normaliseOneOnOne(r: Partial<OneOnOne>): Fields<OneOnOne> {
+  const p: Partial<Pulse> = r.pulse ?? {};
+  const hours = Number(p.actualHours);
+  const minutes = Math.round(Number(r.minutes));
+  return {
+    withMemberId: optStr(r.withMemberId, 64),
+    withStakeholderId: optStr(r.withStakeholderId, 64),
+    date: optDate(r.date) ?? '',
+    startedAt: optStr(r.startedAt, 40),
+    minutes: Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes, 600) : undefined,
+    status: r.status === 'done' ? 'done' : 'draft',
+    pulse: { mood: scale(p.mood), workload: scale(p.workload), stress: scale(p.stress), actualHours: Number.isFinite(hours) && hours >= 0 && hours <= 120 && p.actualHours !== undefined ? hours : undefined },
+    notes: typeof r.notes === 'string' ? r.notes.slice(0, 20000) : '',
+    createdIds: ids(r.createdIds, 200),
+    closedIds: ids(r.closedIds, 200),
+    nextDate: optDate(r.nextDate),
+    summary: optStr(r.summary, 2000),
+  };
+}
+export function validateOneOnOne(o: Fields<OneOnOne>): string[] {
+  const e: string[] = [];
+  if (!o.withMemberId && !o.withStakeholderId) e.push('A 1:1 needs a person.');
+  if (!o.date) e.push('Date is required.');
+  if (o.nextDate && o.date && o.nextDate < o.date) e.push('The next 1:1 cannot be before this one.');
+  return e;
+}
+
+const WIN_CATS = ['learning', 'delivery', 'helping', 'initiative', 'feedback', 'certification', 'behaviour', 'other'] as const;
+export function normaliseWin(r: Partial<Win>): Fields<Win> {
+  const size = oneOf(r.size, ['small', 'medium', 'big'] as const, 'small');
+  return {
+    memberIds: ids(r.memberIds, 30),
+    date: optDate(r.date) ?? '',
+    title: str(r.title, 160),
+    detail: optStr(r.detail, 2000),
+    link: optStr(r.link, 500),
+    size,
+    category: oneOf(r.category, WIN_CATS, 'other'),
+    inReport: typeof r.inReport === 'boolean' ? r.inReport : size !== 'small',
+    sharedWithMember: !!r.sharedWithMember,
+    goalId: optStr(r.goalId, 64),
+  };
+}
+export function validateWin(w: Fields<Win>): string[] {
+  const e: string[] = [];
+  if (!w.title) e.push('What was the win?');
+  if (!w.memberIds.length) e.push('Pick who it is for.');
+  if (!w.date) e.push('Date is required.');
+  if (w.link && !/^https?:\/\//i.test(w.link)) e.push('Link must start with http:// or https://');
+  return e;
+}
+
+function owner(v: any): PointOwner {
+  if (v?.kind === 'member' && typeof v.id === 'string') return { kind: 'member', id: v.id };
+  if (v?.kind === 'stakeholder' && typeof v.id === 'string') return { kind: 'stakeholder', id: v.id };
+  return { kind: 'me' };
+}
+export function normaliseOpenPoint(r: Partial<OpenPoint>): Fields<OpenPoint> {
+  const status = oneOf(r.status, ['open', 'waiting', 'done', 'dropped'] as const, 'open');
+  const closed = status === 'done' || status === 'dropped';
+  return {
+    title: str(r.title, 200),
+    detail: optStr(r.detail, 4000),
+    owner: owner(r.owner),
+    audience: oneOf(r.audience, ['team', 'manager', 'member', 'private'] as const, 'team'),
+    memberIds: ids(r.memberIds, 30),
+    due: optDate(r.due),
+    priority: r.priority === 'high' ? 'high' : 'normal',
+    status,
+    source: oneOf(r.source, ['oneOnOne', 'managerOneOnOne', 'meeting', 'self', 'ai'] as const, 'self'),
+    sourceId: optStr(r.sourceId, 64),
+    followedUpOn: optDate(r.followedUpOn),
+    closedOn: closed ? optDate(r.closedOn) : undefined,
+    resolution: optStr(r.resolution, 1000),
+  };
+}
+export function validateOpenPoint(p: Fields<OpenPoint>): string[] {
+  return p.title ? [] : ['What is the point about?'];
+}
+
+export function normaliseNote(r: Partial<Note>): Fields<Note> {
+  return {
+    memberIds: ids(r.memberIds, 30),
+    date: optDate(r.date) ?? '',
+    text: typeof r.text === 'string' ? r.text.trim().slice(0, 8000) : '',
+    forOneOnOne: !!r.forOneOnOne,
+    discussedIn: optStr(r.discussedIn, 64),
+  };
+}
+export function validateNote(n: Fields<Note>): string[] {
+  const e: string[] = [];
+  if (!n.text) e.push('The note is empty.');
+  if (!n.date) e.push('Date is required.');
+  if (n.forOneOnOne && !n.memberIds.length) e.push('Pick whose 1:1 it is for.');
+  return e;
+}
+
+export function normaliseReflection(r: Partial<LeadReflection>): Fields<LeadReflection> {
+  const habits: Record<string, boolean> = {};
+  if (r.habits && typeof r.habits === 'object') for (const [k, v] of Object.entries(r.habits)) if (typeof v === 'boolean' && k.length <= 40) habits[k] = v;
+  return {
+    weekStart: optDate(r.weekStart) ?? '',
+    wentWell: typeof r.wentWell === 'string' ? r.wentWell.slice(0, 4000) : '',
+    avoided: typeof r.avoided === 'string' ? r.avoided.slice(0, 4000) : '',
+    nextWeek: typeof r.nextWeek === 'string' ? r.nextWeek.slice(0, 4000) : '',
+    energy: scale(r.energy),
+    habits,
+    mindsetTried: !!r.mindsetTried,
+    done: !!r.done,
+  };
+}
+export function validateReflection(r: Fields<LeadReflection>): string[] { return r.weekStart ? [] : ['Week is required.']; }
+
+export function normaliseNudgeState(r: Partial<NudgeState>): Fields<NudgeState> {
+  return { key: str(r.key, 120), snoozedUntil: optDate(r.snoozedUntil), dismissedOn: optDate(r.dismissedOn), reason: optStr(r.reason, 200) };
+}
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -161,6 +285,12 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'stakeholder': { const f = normaliseStakeholder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateStakeholder(f) }; }
     case 'holidayCalendar': { const f = normaliseCalendar(r); return { record: { ...base, ...f } as AnyRecord, errors: validateCalendar(f) }; }
     case 'settings': { const f = normaliseSettings(r); return { record: { ...base, ...f } as AnyRecord, errors: validateSettings(f) }; }
+    case 'oneOnOne': { const f = normaliseOneOnOne(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOneOnOne(f) }; }
+    case 'win': { const f = normaliseWin(r); return { record: { ...base, ...f } as AnyRecord, errors: validateWin(f) }; }
+    case 'openPoint': { const f = normaliseOpenPoint(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOpenPoint(f) }; }
+    case 'note': { const f = normaliseNote(r); return { record: { ...base, ...f } as AnyRecord, errors: validateNote(f) }; }
+    case 'leadReflection': { const f = normaliseReflection(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReflection(f) }; }
+    case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };
   }
 }

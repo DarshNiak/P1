@@ -16,12 +16,21 @@ installable PWA that opens offline. Everything is stored on the device (IndexedD
 project, **end-to-end encrypted** (the cloud stores only ciphertext), offline-first with an outbox, conflict review,
 status icon in the top bar, printable recovery sheet, and an app lock PIN. It switches on once
 `src/firebase-config.ts` is filled in (see *Cloud sync set-up* below).
-Next: M1 (1:1 mode, wins, open points, Today nudges, Lead Coach core).
+
+**M1 (daily driver: 1:1s + Lead Coach core) built, v0.3.0.** 1:1 mode (start or resume from the 1:1 tab, a
+profile or Today: timer, carried-over points to tick off, notes parked for the 1:1, pulse, a question prompt,
+"ask about" their hobbies and goals, +Point/+Win/+Note, notes that save themselves, Finish with the next date
+and a follow-up message to copy), wins (thank-them / team shout-out text, Friday win check), open points
+(Manager · Team · My promises · All, ageing flags, copy as agenda), quick capture (＋ button on the phone, `N` on a
+PC), search (`/`), member profile with 1:1 history, wins, points and notes, **Today** with nudges (snooze or
+dismiss, shared across devices) and what is coming up, and **Lead**: weekly habits score, mindset card of the
+week, 5-minute weekly reflection, playbook cards and a manager 1:1 prep pack to copy.
+Next: M3 (allocation & workload with the Smartsheet import).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).
   It opens full screen and the browser keeps your data.
-- **PC:** open the site; `D` switches Focus/Full, `Ctrl+Z` undoes the last change.
+- **PC:** open the site; `D` switches Focus/Full, `N` quick capture, `/` search, `Ctrl+Z` undoes the last change.
 - **Sync between devices:** on the first device Settings → Sync & security → Turn on sync (email + a master
   passphrase of 12+ characters), print the recovery sheet. On every other device choose **Sync from my cloud** on
   the welcome screen. Without sync: Settings → Export everything, then Import a backup on the other device.
@@ -31,7 +40,7 @@ Next: M1 (1:1 mode, wins, open points, Today nudges, Lead Coach core).
 npm install
 npm run dev        # local dev server
 npm test           # unit tests (vitest)
-npm run e2e        # build + browser smoke test on phone and desktop sizes (needs Playwright on the machine)
+npm run e2e        # build + browser tests (M0 smoke, M1 1:1 flow) on phone and desktop (needs Playwright on the machine)
 npm run test:emulator   # sync tests against the real Firebase emulators (start them first, see below)
 npm run e2e:sync        # browser sync test: PC + phone against the emulators
 npm run build      # production build into dist/

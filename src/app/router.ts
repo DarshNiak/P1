@@ -16,6 +16,13 @@ if (typeof window !== 'undefined') {
 
 export function go(path: string) { location.hash = '#' + path; }
 
+/** Go without leaving a history entry (redirect screens, so Back does not bounce). */
+export function replace(path: string) {
+  history.replaceState(history.state, '', '#' + path);
+  route.value = parse('#' + path);
+  window.scrollTo(0, 0);
+}
+
 /** match('/member/:id', '/member/01J…') → { id: '01J…' } */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const a = pattern.split('/').filter(Boolean), b = path.split('/').filter(Boolean);

@@ -1,7 +1,6 @@
 // Today (PRD §6.15). In M0: greeting, a "get set up" checklist, the team at a glance and the backup reminder.
-// Nudges and the agenda arrive with M1; every module can add cards through `todayCards` in its manifest.
-import { DEFAULTS } from '../../config';
-import { daysBetween, formatDate, partOfDay, todayISO } from '../../core/dates';
+// M1 adds nudges, the agenda and lead habits; every module can add cards through `todayCards` in its manifest.
+import { formatDate, partOfDay, todayISO } from '../../core/dates';
 import { trackLabel } from '../../core/model/types';
 import { isFull } from '../../app/prefs';
 import { calendars, lastExportAt, me, members, settings, stakeholders } from '../../app/state';
@@ -74,21 +73,6 @@ export function TeamGlance() {
           </a>
         ))}
       </div>
-    </Card>
-  );
-}
-
-export function BackupReminder() {
-  const last = lastExportAt.value;
-  if (!members().length) return null;
-  const days = last ? daysBetween(last.slice(0, 10), todayISO()) : null;
-  if (days !== null && days < DEFAULTS.exportReminderDays) return null;
-  return (
-    <Card title="Back up your data">
-      <p class="muted small">
-        {days === null ? 'You have not exported a backup yet.' : `Your last backup is ${days} days old.`} Your data lives on this device until cloud sync is switched on, so keep a copy somewhere safe.
-      </p>
-      <div><a class="btn primary" href="#/settings"><Icon name="download" />Export a backup</a></div>
     </Card>
   );
 }
