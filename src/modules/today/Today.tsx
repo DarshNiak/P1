@@ -2,7 +2,7 @@
 // M1 adds nudges, the agenda and lead habits; every module can add cards through `todayCards` in its manifest.
 import { formatDate, partOfDay, todayISO } from '../../core/dates';
 import { trackLabel } from '../../core/model/types';
-import { isFull } from '../../app/prefs';
+import { isFull, setSetupFolded, setupFolded } from '../../app/prefs';
 import { app, calendars, lastExportAt, me, members, settings, stakeholders } from '../../app/state';
 import { Avatar, Card, Chip } from '../../ui/bits';
 import { Icon } from '../../ui/icons';
@@ -41,18 +41,34 @@ export function SetupChecklist() {
   ];
   const done = items.filter(i => i.done).length;
   if (done === items.length) return null;
+  const folded = setupFolded.value;
+  const next = items.find(i => !i.done)!;
   return (
-    <Card title="Get set up" action={<span class="muted small">{done} of {items.length}</span>}>
-      <div class="progress" aria-hidden="true"><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
-      <ul class="checklist">
-        {items.map(i => (
-          <li key={i.label}>
-            <span class={`tick ${i.done ? 'done' : ''}`}>{i.done && <Icon name="check" />}</span>
-            {i.done ? <span class="done-text">{i.label}</span> : <a href={i.href}>{i.label}</a>}
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <section class="card setup-card">
+      <div class="card-h">
+        <h2>
+          <button type="button" class="plain fold" aria-expanded={!folded} aria-controls="setup-list" onClick={() => setSetupFolded(!folded)}>
+            <Icon name="chevron-right" class={`fold-ico ${folded ? '' : 'open'}`} />Get set up
+          </button>
+        </h2>
+        <span class="muted small">{done} of {items.length}</span>
+      </div>
+      <div class="card-b">
+        <div class="progress" aria-hidden="true"><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
+        {folded
+          ? <p class="small" style={{ margin: '8px 0 0' }}>Next: <a href={next.href}>{next.label}</a></p>
+          : (
+            <ul class="checklist" id="setup-list">
+              {items.map(i => (
+                <li key={i.label}>
+                  <span class={`tick ${i.done ? 'done' : ''}`}>{i.done && <Icon name="check" />}</span>
+                  {i.done ? <span class="done-text">{i.label}</span> : <a href={i.href}>{i.label}</a>}
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
+    </section>
   );
 }
 

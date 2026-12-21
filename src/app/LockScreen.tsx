@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME } from '../config';
 import { Icon } from '../ui/icons';
 import { confirmDialog } from '../ui/dialog';
-import { failures, removePin, tryUnlock } from './lock';
+import { failures, lockConfig, removePin, tryUnlock } from './lock';
 import { app } from './state';
 import { checkPassphrase, hasPassphraseOnDevice } from './sync';
 
@@ -24,11 +24,10 @@ export function LockScreen() {
     return () => clearTimeout(t);
   }, [wait]);
 
-  const submit = async (e: Event) => {
-    e.preventDefault();
-    if (busy || wait > 0 || pin.length < 4) return;
+  const attempt = async (value: string) => {
+    if (busy || wait > 0 || value.length < 4) return;
     setBusy(true);
-    const ok = await tryUnlock(pin);
+    const ok = await tryUnlock(value);
     setBusy(false);
     if (!ok) {
       setPin('');
@@ -36,6 +35,9 @@ export function LockScreen() {
       else setErr('Wrong PIN.');
     }
   };
+  const submit = (e: Event) => { e.preventDefault(); void attempt(pin); };
+  // the PIN's length is known: open as soon as that many digits are typed, no need to press Unlock
+  const len = lockConfig.value?.len;
 
   const startForgot = async () => setForgot((await hasPassphraseOnDevice()) ? 'pass' : 'erase');
 
@@ -65,8 +67,8 @@ export function LockScreen() {
         {!forgot && (
           <>
             <label for="pin" class="label">Enter your PIN</label>
-            <input id="pin" ref={ref} class="input pin" type="password" inputMode="numeric" autocomplete="off" maxLength={6} value={pin} disabled={wait > 0}
-              onInput={e => { const v = (e.target as HTMLInputElement).value.replace(/\D/g, ''); setPin(v); setErr(''); }} />
+            <input id="pin" ref={ref} class="input pin" type="password" inputMode="numeric" autocomplete="off" maxLength={len ?? 6} value={pin} disabled={wait > 0}
+              onInput={e => { const v = (e.target as HTMLInputElement).value.replace(/\D/g, ''); setPin(v); setErr(''); if (len && v.length === len) void attempt(v); }} />
             <button type="submit" class="btn primary block" disabled={busy || wait > 0 || pin.length < 4}>{wait > 0 ? `Wait ${wait}s` : 'Unlock'}</button>
             <button type="button" class="btn ghost sm" onClick={startForgot}>Forgot PIN?</button>
           </>

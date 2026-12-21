@@ -475,3 +475,6 @@ button.plain { background: none; border: 0; padding: 0; font: inherit; text-alig
 .step-tick.going { border-color: var(--accent); }
 .step-tick.done { background: var(--ok); border-color: var(--ok); }
 .step-tick svg { width: 16px; height: 16px; }
+.fold { display: inline-flex; align-items: center; gap: 4px; font-weight: inherit; font-size: inherit; }
+.fold-ico { width: 18px; height: 18px; transition: transform .15s; color: var(--text-3); }
+.fold-ico.open { transform: rotate(90deg); }

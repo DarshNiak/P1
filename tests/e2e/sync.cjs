@@ -179,12 +179,10 @@ async function addMember(page, name) {
   check(await d.locator('nav.side').count() === 0, 'locked: nothing of the app is on the page');
   await d.screenshot({ path: path.join(OUT, 'sync-6-lock.png') });
   await d.getByLabel('Enter your PIN').fill('1111');
-  await d.getByRole('button', { name: 'Unlock' }).click();
   await d.getByText('Wrong PIN.').waitFor();
   await d.getByLabel('Enter your PIN').fill('2468');
-  await d.getByRole('button', { name: 'Unlock' }).click();
   await d.locator('nav.side').waitFor();
-  check(true, 'wrong PIN refused, right PIN unlocks');
+  check(true, 'wrong PIN refused, right PIN unlocks as soon as it is typed');
   await d.reload();
   await d.getByRole('button', { name: 'Forgot PIN?' }).click();
   await d.locator('#pass').fill(PASS);

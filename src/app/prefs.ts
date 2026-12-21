@@ -26,6 +26,10 @@ export function setTextSize(t: TextSize) { textSize.value = t; put('tc.text', t)
 
 export const isFull = () => density.value === 'full';
 
+/** Today's "Get set up" card folded away (this device). */
+export const setupFolded = signal(get('tc.setupFolded') === '1');
+export function setSetupFolded(v: boolean) { setupFolded.value = v; put('tc.setupFolded', v ? '1' : '0'); }
+
 if (typeof document !== 'undefined') {
   effect(() => {
     const root = document.documentElement;

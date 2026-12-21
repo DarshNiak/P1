@@ -5,7 +5,8 @@ import { deriveBits, randomBytes, toBase64, fromBase64 } from '../core/crypto/cr
 import { app } from './state';
 import { wide } from './prefs';
 
-export interface LockConfig { salt: string; hash: string; iter: number; idleMin: number }
+/** len: digits in the PIN, so the lock screen opens as soon as that many are typed (older locks learn it on the next unlock). */
+export interface LockConfig { salt: string; hash: string; iter: number; idleMin: number; len?: number }
 const KEY = 'lock';
 const ITER = 100_000;
 
@@ -30,7 +31,7 @@ export async function initLock(): Promise<void> {
 export async function setPin(pin: string, idleMin = lockConfig.value?.idleMin ?? defaultIdleMin()): Promise<void> {
   if (!validPin(pin)) throw new Error('Use 4 to 6 digits.');
   const salt = randomBytes(16);
-  const cfg: LockConfig = { salt: toBase64(salt), hash: await hashPin(pin, salt, ITER), iter: ITER, idleMin };
+  const cfg: LockConfig = { salt: toBase64(salt), hash: await hashPin(pin, salt, ITER), iter: ITER, idleMin, len: pin.length };
   await app.backend.setMeta(KEY, cfg);
   lockConfig.value = cfg;
 }
@@ -53,7 +54,10 @@ export async function tryUnlock(pin: string): Promise<boolean> {
   const cfg = lockConfig.value;
   if (!cfg) { locked.value = false; return true; }
   const ok = (await hashPin(pin, fromBase64(cfg.salt), cfg.iter)) === cfg.hash;
-  if (ok) { locked.value = false; failures.value = 0; lastActive = Date.now(); }
+  if (ok) {
+    locked.value = false; failures.value = 0; lastActive = Date.now();
+    if (cfg.len !== pin.length) { const next = { ...cfg, len: pin.length }; await app.backend.setMeta(KEY, next); lockConfig.value = next; }
+  }
   else failures.value++;
   return ok;
 }
