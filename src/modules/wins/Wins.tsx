@@ -6,11 +6,11 @@ import { WIN_CATEGORY_LABELS, type Win } from '../../core/model/types';
 import { isFull } from '../../app/prefs';
 import { allWins, memberById, shortName } from '../../app/data';
 import { go } from '../../app/router';
-import { app, members, run, settings } from '../../app/state';
+import { members, settings } from '../../app/state';
 import { Avatar, Card, Chip, Empty } from '../../ui/bits';
 import { Select } from '../../ui/form';
 import { Icon } from '../../ui/icons';
-import { ThanksButtons, WinForm } from './WinForm';
+import { ThanksButtons, WinForm, deleteWin } from './WinForm';
 
 const SIZE_KIND = { small: 'muted', medium: 'info', big: 'accent' } as const;
 
@@ -30,6 +30,7 @@ export function WinRow({ w, showWho = true, onEdit }: { w: Win; showWho?: boolea
       </div>
       {w.size !== 'small' && <Chip kind={SIZE_KIND[w.size]}>{w.size}</Chip>}
       {onEdit && <button class="icon-btn" aria-label={`Edit win: ${w.title}`} onClick={() => onEdit(w)}><Icon name="edit" /></button>}
+      {onEdit && <button class="icon-btn" aria-label={`Delete win: ${w.title}`} onClick={() => deleteWin(w)}><Icon name="trash" /></button>}
     </li>
   );
 }
@@ -100,4 +101,3 @@ export function FridayCheck() {
   );
 }
 
-export function deleteWin(w: Win) { return run('Deleted win', () => app.cmd.remove('win', w.id, 'Deleted win')); }

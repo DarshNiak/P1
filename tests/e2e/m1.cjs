@@ -175,6 +175,18 @@ const sheet = page => page.locator('.sheet');
   await d.getByRole('heading', { name: /^1:1 with / }).waitFor();
   check(await d.getByText('Last 1:1s').isVisible() && await d.getByText('Recent wins').isVisible(), 'Full mode shows the context panel');
   await d.screenshot({ path: path.join(OUT, 'm1-desktop-1-session.png') });
+  // wins: delete from the list, undo; delete from the edit sheet
+  await d.goto(URL + '#/wins');
+  await d.getByRole('button', { name: 'Delete win: Helped a colleague debug a CDS view' }).click();
+  await d.getByText('Deleted win: Helped a colleague debug a CDS view').waitFor();
+  check(await d.getByText('No wins here yet').isVisible(), 'win deleted from the wins list');
+  await d.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await d.getByText('Helped a colleague debug a CDS view', { exact: true }).waitFor();
+  check(true, 'undo brings the win back');
+  await d.getByRole('button', { name: 'Edit win: Helped a colleague debug a CDS view' }).click();
+  await sheet(d).getByRole('button', { name: 'Delete' }).click();
+  await d.getByText('No wins here yet').waitFor();
+  check(true, 'win deleted from its edit sheet');
   await d.goto(URL + '#/lead');
   await d.getByRole('heading', { name: 'Lead', exact: true }).waitFor();
   await d.screenshot({ path: path.join(OUT, 'm1-desktop-2-lead.png') });

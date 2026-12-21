@@ -43,9 +43,15 @@ export function WinForm({ win, memberIds, onClose, onSaved, sourceLabel }: {
     if (res.ok) { onSaved?.(res.value); onClose(); } else setProblems(res.problems);
   };
 
+  const remove = async () => {
+    if (!win) return;
+    const res = await deleteWin(win);
+    if (res.ok) onClose();
+  };
+
   return (
     <Sheet title={win ? 'Edit win' : 'Log a win'} onClose={onClose}
-      footer={<><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="win-form" class="btn primary" disabled={busy}>Save win</button></>}>
+      footer={<>{win && <button type="button" class="btn ghost danger" onClick={remove}><Icon name="trash" />Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="win-form" class="btn primary" disabled={busy}>Save win</button></>}>
       <form id="win-form" class="form" onSubmit={save}>
         {sourceLabel && <p class="faint small">{sourceLabel}</p>}
         <Errors list={problems} />
@@ -66,6 +72,12 @@ export function WinForm({ win, memberIds, onClose, onSaved, sourceLabel }: {
       </form>
     </Sheet>
   );
+}
+
+/** Delete a win; the toast offers Undo. */
+export function deleteWin(w: Win) {
+  const label = `Deleted win: ${w.title}`;
+  return run(label, () => app.cmd.remove('win', w.id, label));
 }
 
 /** Copy a thanks message and mark the win as shared. */
