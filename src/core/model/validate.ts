@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, ConnectorConfig, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -145,6 +145,10 @@ export function normaliseSettings(r: Partial<Settings>): Fields<Settings> {
     defaultCalendarId: optStr(r.defaultCalendarId, 40),
     setupDone: !!r.setupDone,
     countMeInMetrics: !!r.countMeInMetrics,
+    coverageMinPct: num(r.coverageMinPct, 0, 100),
+    monthEndRule: r.monthEndRule === 'last-calendar' ? 'last-calendar' : r.monthEndRule === 'last-working' ? 'last-working' : undefined,
+    timesheetHour: num(r.timesheetHour, 0, 23),
+    timesheetDeadline: optStr(r.timesheetDeadline, 40),
   };
 }
 export function validateSettings(s: Fields<Settings>): string[] {
@@ -361,6 +365,42 @@ export function normaliseConnectorConfig(r: Partial<ConnectorConfig>): Fields<Co
   return { connector: str(r.connector, 40), mapping: normaliseMapping(r.mapping), ignoredNames: list(r.ignoredNames, 200) };
 }
 
+// ---- M4 records
+export function normaliseLeave(r: Partial<Leave>): Fields<Leave> {
+  const start = optDate(r.start) ?? '';
+  const end = optDate(r.end) ?? start;
+  const oneDay = start && start === end;
+  return {
+    memberId: str(r.memberId, 64), kind: oneOf(r.kind, ['planned', 'sick', 'comp-off', 'other'] as const, 'planned'),
+    start, end,
+    // a one-day leave is a half day when either flag is set; keep one flag for it
+    halfStart: r.halfStart || (oneDay && r.halfEnd) ? true : undefined,
+    halfEnd: !oneDay && r.halfEnd ? true : undefined,
+    status: oneOf(r.status, ['planned', 'approved', 'taken', 'cancelled'] as const, 'approved'),
+    note: optStr(r.note, 300),
+  };
+}
+export function validateLeave(l: Fields<Leave>): string[] {
+  const e: string[] = [];
+  if (!l.memberId) e.push('Pick a member.');
+  if (!l.start) e.push('Pick the first day.');
+  else if (l.end < l.start) e.push('The last day cannot be before the first.');
+  else if (l.start && daysBetweenISO(l.start, l.end) > 366) e.push('Leave longer than a year: split it.');
+  return e;
+}
+const daysBetweenISO = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+export function normaliseDutyDay(r: Partial<DutyDay>): Fields<DutyDay> {
+  return { date: optDate(r.date) ?? '', memberIds: ids(r.memberIds, 50), note: optStr(r.note, 300) };
+}
+export function normaliseTimesheetCheck(r: Partial<TimesheetCheck>): Fields<TimesheetCheck> {
+  const kinds = Array.isArray(r.kinds) ? [...new Set(r.kinds.filter(k => k === 'weekly' || k === 'month-end'))] : [];
+  return {
+    memberId: str(r.memberId, 64), due: optDate(r.due) ?? '', kinds: kinds.length ? kinds : ['weekly'],
+    status: oneOf(r.status, ['submitted', 'late', 'missing', 'excused'] as const, 'missing'), checkedAt: str(r.checkedAt, 40),
+  };
+}
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -380,6 +420,9 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'importBatch': { const f = normaliseImportBatch(r); return { record: { ...base, ...f } as AnyRecord, errors: f.connector ? [] : ['Missing connector.'] }; }
     case 'workload': { const f = normaliseWorkload(r); return { record: { ...base, ...f } as AnyRecord, errors: validateWorkload(f) }; }
     case 'connectorConfig': { const f = normaliseConnectorConfig(r); return { record: { ...base, ...f } as AnyRecord, errors: f.connector ? [] : ['Missing connector.'] }; }
+    case 'leave': { const f = normaliseLeave(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLeave(f) }; }
+    case 'dutyDay': { const f = normaliseDutyDay(r); return { record: { ...base, ...f } as AnyRecord, errors: f.date ? [] : ['Missing date.'] }; }
+    case 'timesheetCheck': { const f = normaliseTimesheetCheck(r); return { record: { ...base, ...f } as AnyRecord, errors: f.memberId && f.due ? [] : ['Missing member or date.'] }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };
   }

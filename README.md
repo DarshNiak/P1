@@ -32,7 +32,15 @@ an allocation grid by week with bench, partial, full and over bands, this week's
 per member: weeks, allocations, *my plan* (hatched, never counted, one tap to ask your manager) and allocated vs
 worked hours, which the 1:1 pulse fills in; projects; nudges for overload, roll-offs, bench, a stale import and a
 gap between allocated and worked hours. Allocations are date ranges, so an import only replaces the period the file covers.
-Next: M4 (leave, coverage and timesheets).
+
+**M4 (leave, coverage & timesheets) built, v0.5.0.** Leave with half days and a warning when it would drop
+coverage below your rule (who else is out); a team calendar (month grid on a PC, two-week list on the phone) with
+the share of the team at work each day; peak periods on the holiday calendar and bridge days found automatically,
+planned 4 weeks ahead with who is on duty; leave lowers capacity in the allocation numbers; timesheet due dates
+(every Friday and month end, moved before holidays), a checklist per date with friendly reminder texts to copy,
+compliance and on-time streaks; calendar reminders as an `.ics` file for Outlook or the phone; nudges for a break
+after 90 days, coverage plans and timesheets due.
+Next: M5 (goals, skills & learning).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

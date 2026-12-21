@@ -30,6 +30,15 @@ export interface Settings extends BaseRecord {
   setupDone: boolean;
   /** Count the lead (Me) in team metrics */
   countMeInMetrics: boolean;
+  // M4 (optional: older data has none; the calculations use the defaults in src/config.ts)
+  /** Minimum share of the team at work on a working day (LEV-04) */
+  coverageMinPct?: number;
+  /** Month-end timesheet date: the last working day (default) or the last calendar day (TSC-01) */
+  monthEndRule?: 'last-working' | 'last-calendar';
+  /** Hour (0–23) from which the timesheet nudge shows on a due day, also the time of .ics reminders */
+  timesheetHour?: number;
+  /** Deadline text used in the reminder message, e.g. "6 pm" */
+  timesheetDeadline?: string;
 }
 
 export type Track = 'sap-experienced' | 'new-to-sap' | (string & {});
@@ -312,6 +321,50 @@ export interface ConnectorConfig extends BaseRecord {
   ignoredNames: string[];
 }
 
+// ---- M4: leave, coverage roster, timesheet checks
+
+export type LeaveKind = 'planned' | 'sick' | 'comp-off' | 'other';
+export const LEAVE_KIND_LABELS: Record<LeaveKind, string> = { planned: 'Planned leave', sick: 'Sick', 'comp-off': 'Comp-off', other: 'Other' };
+export type LeaveStatus = 'planned' | 'approved' | 'taken' | 'cancelled';
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = { planned: 'Planned', approved: 'Approved', taken: 'Taken', cancelled: 'Cancelled' };
+
+/** Time off (LEV-01). Never store a medical reason in the note (PRD §12.3). */
+export interface Leave extends BaseRecord {
+  type: 'leave';
+  memberId: string;
+  kind: LeaveKind;
+  start: ISODate;
+  end: ISODate;
+  /** Only the afternoon of the first day is off */
+  halfStart?: boolean;
+  /** Only the morning of the last day is off */
+  halfEnd?: boolean;
+  status: LeaveStatus;
+  note?: string;
+}
+
+/** Who is on duty on a day of a peak period or bridge day (LEV-07): id "duty-<date>". */
+export interface DutyDay extends BaseRecord {
+  type: 'dutyDay';
+  date: ISODate;
+  memberIds: string[];
+  note?: string;
+}
+
+export type TimesheetStatus = 'submitted' | 'late' | 'missing' | 'excused';
+export const TIMESHEET_STATUS_LABELS: Record<TimesheetStatus, string> = { submitted: 'Submitted', late: 'Late', missing: 'Missing', excused: 'Excused' };
+export type DueKind = 'weekly' | 'month-end';
+
+/** One member's timesheet for one due date (TSC-02): id "ts-<due>-<memberId>". */
+export interface TimesheetCheck extends BaseRecord {
+  type: 'timesheetCheck';
+  memberId: string;
+  due: ISODate;
+  kinds: DueKind[];
+  status: TimesheetStatus;
+  checkedAt: string;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -328,6 +381,9 @@ export interface RecordMap {
   importBatch: ImportBatch;
   workload: Workload;
   connectorConfig: ConnectorConfig;
+  leave: Leave;
+  dutyDay: DutyDay;
+  timesheetCheck: TimesheetCheck;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

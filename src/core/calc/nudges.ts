@@ -7,6 +7,8 @@ import {
   managerIds, oneOnOneTiming, weekStartOf, winsBetween, type TeamData,
 } from './people';
 import { GAP_HOURS, OVERLOAD_PCT, rollOff, weekAlloc, weekLoad } from './alloc';
+import { COVERAGE_HORIZON_DAYS, NO_LEAVE_DAYS, REST_KINDS, coverageRange, coverageMin, periodPlan, planPeriods, redStretches, type CoverageCtx, type CoverageDay } from './leave';
+import { dueDates, dueLabel, dueSummary, lastDue, timesheetHour } from './timesheets';
 
 export type NudgePriority = 'now' | 'week' | 'fyi';
 export interface NudgeAction { label: string; href: string }
@@ -199,6 +201,98 @@ RULES.push(
         why: `Worked ${w.actualHours} h of ${w.allocatedHours} h allocated in the week of ${formatDate(w.ws, { year: false })}.`, memberIds: [m.id],
         actions: [{ label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }] }];
     }) : [],
+  },
+);
+
+// ---------------- M4: leave, coverage, timesheets
+export function coverageCtx(d: TeamData): CoverageCtx | null {
+  return d.alloc ? { ...d.alloc, leaves: d.alloc.leaves ?? [], dutyDays: d.dutyDays ?? [] } : null;
+}
+const range = (a: string, b: string) => a === b ? formatDate(a, { weekday: true, year: false }) : `${formatDate(a, { year: false })} – ${formatDate(b, { year: false })}`;
+function whoOut(day: CoverageDay): string {
+  const names = day.away.map(a => `${name(a.member)}${a.half ? ' (½)' : ''}`);
+  return names.length ? ` (${names.join(', ')} out)` : '';
+}
+
+RULES.push(
+  {
+    id: 'R05', label: 'No break for a long time',
+    run: d => {
+      const leaves = d.alloc?.leaves ?? [];
+      // only once leave is tracked in the app: before that "no leave" means "not entered yet"
+      const tracking = leaves.map(l => l.createdAt.slice(0, 10)).sort()[0];
+      if (!tracking) return [];
+      return d.members.flatMap(m => {
+        const mine = leaves.filter(l => l.memberId === m.id && l.status !== 'cancelled' && REST_KINDS.has(l.kind));
+        if (mine.some(l => l.end >= d.today && l.start <= addDays(d.today, 60))) return []; // a break is coming
+        const last = mine.filter(l => l.start <= d.today).map(l => l.end).sort().at(-1);
+        // a recorded break is a fact; without one, count from when the app could have known
+        const since = last ?? [tracking, m.createdAt.slice(0, 10), m.joinedTeamOn].filter(Boolean).sort().at(-1)!;
+        const days = daysBetween(since, d.today);
+        if (days <= NO_LEAVE_DAYS) return [];
+        return [{ key: `R05:${m.id}:${last ?? 'none'}`, rule: 'R05', priority: 'week' as const, title: `Encourage ${name(m)} to plan a break`,
+          why: last ? `No leave in ${days} days (last day off ${formatDate(last, { year: false })}).` : `No leave recorded in ${days} days.`, memberIds: [m.id],
+          actions: [{ label: 'Add leave', href: `#/leave/new/${m.id}` }], playbook: 'overloaded' }];
+      });
+    },
+  },
+  {
+    id: 'R06', label: 'Coverage plan',
+    run: d => {
+      const ctx = coverageCtx(d);
+      if (!ctx || !d.members.length) return [];
+      const to = addDays(d.today, COVERAGE_HORIZON_DAYS);
+      const out: Nudge[] = [];
+      const periods = planPeriods(d.today, to, d.members, ctx);
+      const inPeriod = (x: string) => periods.some(p => x >= p.start && x <= p.end);
+      for (const p of periods) {
+        const plan = periodPlan(p, d.members, ctx);
+        if (!plan.workDays.length || !plan.noDuty.length) continue;
+        const low = plan.lowest!;
+        out.push({ key: `R06:${p.kind}:${p.start}`, rule: 'R06', priority: daysBetween(d.today, p.start) <= 7 ? 'now' : 'week',
+          title: `Agree a coverage plan for ${range(p.start, p.end)}`,
+          why: `${p.kind === 'bridge' ? 'Bridge day' : p.name}: lowest expected coverage ${low.pct}% on ${formatDate(low.date, { weekday: true, year: false })}${whoOut(low)}. ${plan.noDuty.length === plan.workDays.length ? 'Nobody on duty yet.' : `${plan.noDuty.length} of ${plan.workDays.length} days without someone on duty.`}`,
+          memberIds: [], actions: [{ label: 'Plan coverage', href: `#/leave/plan/${p.start}` }] });
+      }
+      const days = coverageRange(d.today, to, d.members, ctx).filter(x => !inPeriod(x.date));
+      for (const st of redStretches(days)) {
+        const first = st[0], last = st[st.length - 1];
+        const worst = st.slice().sort((a, b) => a.pct - b.pct)[0];
+        const gap = st.find(x => x.projectGaps.length);
+        out.push({ key: `R06:red:${first.date}`, rule: 'R06', priority: daysBetween(d.today, first.date) <= 7 ? 'now' : 'week',
+          title: `Agree a coverage plan for ${range(first.date, last.date)}`,
+          why: gap ? `Nobody available for ${gap.projectGaps.map(p => p.name).join(', ')} on ${formatDate(gap.date, { weekday: true, year: false })}${whoOut(gap)}.`
+            : `Only ${worst.pct}% of the team at work on ${formatDate(worst.date, { weekday: true, year: false })}${whoOut(worst)}; the rule is ${coverageMin(d.settings)}%.`,
+          memberIds: [...new Set(worst.away.map(a => a.member.id))], actions: [{ label: 'Plan coverage', href: `#/leave/plan/${first.date}` }] });
+      }
+      return out;
+    },
+  },
+  {
+    id: 'R07', label: 'Timesheets due',
+    run: d => {
+      if (!d.alloc || !d.members.length) return [];
+      const ctx = { ...d.alloc, leaves: d.alloc.leaves ?? [] };
+      const checks = d.timesheetChecks ?? [];
+      const out: Nudge[] = [];
+      const [today] = dueDates(d.today, d.today, ctx);
+      if (today && d.hour >= timesheetHour(d.settings)) {
+        const s = dueSummary(today, d.members, checks, ctx);
+        if (s.done < s.expected.length) out.push({ key: `R07:${today.date}`, rule: 'R07', priority: 'now',
+          title: `Timesheets due today: ${s.done} of ${s.expected.length} confirmed`,
+          why: `${dueLabel(today)} timesheet. Tick who has submitted and remind the rest.`, memberIds: [],
+          actions: [{ label: 'Check', href: `#/timesheets/${today.date}` }] });
+      }
+      // the last due date before today, still not fully checked (within a week)
+      const prev = lastDue(d.today, ctx);
+      if (prev && daysBetween(prev.date, d.today) <= 7) {
+        const s = dueSummary(prev, d.members, checks, ctx);
+        if (s.unchecked > 0) out.push({ key: `R07:${prev.date}:after`, rule: 'R07', priority: 'week',
+          title: `Finish the timesheet check of ${formatDate(prev.date, { weekday: true, year: false })}`,
+          why: `${s.unchecked} of ${s.expected.length} not ticked yet.`, memberIds: [], actions: [{ label: 'Check', href: `#/timesheets/${prev.date}` }] });
+      }
+      return out;
+    },
   },
 );
 

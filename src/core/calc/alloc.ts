@@ -1,7 +1,7 @@
 // Allocation and workload calculations (PRD §6.8, §6.9, §11.2, §11.3, §11.6). Pure functions over the data.
 import { DEFAULTS } from '../../config';
 import { addDays, weekday, type ISODate } from '../dates';
-import type { Allocation, HolidayCalendar, Member, Project, Settings, Workload } from '../model/types';
+import type { Allocation, HolidayCalendar, Leave, Member, Project, Settings, Workload } from '../model/types';
 import { weekStartOf } from './people';
 
 export const BENCH_PCT = 20;
@@ -18,6 +18,8 @@ export interface AllocCtx {
   projects: Project[];
   allocations: Allocation[];
   workloads: Workload[];
+  /** M4: leave lowers capacity (absent: no leave counted) */
+  leaves?: Leave[];
 }
 
 export type Band = 'bench' | 'partial' | 'full' | 'over';
@@ -30,15 +32,15 @@ export function band(pct: number): Band {
 
 export const hoursPerDay = (m: Member, s: Settings) => m.hoursPerDay ?? s.hoursPerDay ?? DEFAULTS.hoursPerDay;
 
-function holidaySet(m: Member, ctx: AllocCtx): Set<string> {
+export function holidaySet(m: Member, ctx: Pick<AllocCtx, 'settings' | 'calendars'>): Set<string> {
   const id = m.holidayCalendarId ?? ctx.settings.defaultCalendarId;
   const cal = id ? ctx.calendars.find(c => c.id === id) : undefined;
   // optional holidays count as working days (PRD §11.1)
   return new Set((cal?.holidays ?? []).filter(h => !h.optional).map(h => h.date));
 }
 
-/** Working days of the member in [from, to] (inclusive). Leave comes in M4. */
-export function workingDays(m: Member, from: ISODate, to: ISODate, ctx: AllocCtx, holidays = holidaySet(m, ctx)): ISODate[] {
+/** Working days of the member in [from, to] (inclusive): team working days that are not public holidays (leave not taken off). */
+export function workingDays(m: Member, from: ISODate, to: ISODate, ctx: Pick<AllocCtx, 'settings' | 'calendars'>, holidays = holidaySet(m, ctx)): ISODate[] {
   const out: ISODate[] = [];
   const wd = new Set(ctx.settings.workingDays);
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -47,9 +49,29 @@ export function workingDays(m: Member, from: ISODate, to: ISODate, ctx: AllocCtx
   return out;
 }
 
-/** Capacity hours of a member in the week starting ws (§11.2). */
+/**
+ * Share of the day the member is on leave: 0, 0.5 or 1 (§11.2: a half day is half the hours).
+ * Cancelled leave does not count; two leaves on one day never add up to more than the day.
+ */
+export function leaveFraction(memberId: string, d: ISODate, leaves: Leave[] | undefined): number {
+  let f = 0;
+  for (const l of leaves ?? []) {
+    if (l.memberId !== memberId || l.status === 'cancelled' || d < l.start || d > l.end) continue;
+    const half = (d === l.start && l.halfStart) || (d === l.end && l.halfEnd);
+    f += half ? 0.5 : 1;
+  }
+  return Math.min(1, f);
+}
+
+/** Hours the member can work on these working days: hours per day less leave. */
+function hoursOn(m: Member, days: ISODate[], ctx: AllocCtx): number {
+  const hpd = hoursPerDay(m, ctx.settings);
+  return round1(days.reduce((h, d) => h + (1 - leaveFraction(m.id, d, ctx.leaves)) * hpd, 0));
+}
+
+/** Capacity hours of a member in the week starting ws (§11.2): working days × hours per day − leave hours. */
 export function capacity(m: Member, ws: ISODate, ctx: AllocCtx): number {
-  return workingDays(m, ws, addDays(ws, 6), ctx).length * hoursPerDay(m, ctx.settings);
+  return hoursOn(m, workingDays(m, ws, addDays(ws, 6), ctx), ctx);
 }
 
 const normalWeekHours = (m: Member, s: Settings) => (s.workingDays.length || 5) * hoursPerDay(m, s);
@@ -80,7 +102,8 @@ export function weekAlloc(m: Member, ws: ISODate, ctx: AllocCtx, list = ctx.allo
   const we = addDays(ws, 6);
   const holidays = holidaySet(m, ctx);
   const days = workingDays(m, ws, we, ctx, holidays);
-  const out: WeekAlloc = { ws, confirmed: 0, tentative: 0, plan: 0, billable: 0, parts: [], capacity: days.length * hoursPerDay(m, ctx.settings) };
+  // the % stays as planned in a week with leave; the capacity (and so the allocated hours) is lower
+  const out: WeekAlloc = { ws, confirmed: 0, tentative: 0, plan: 0, billable: 0, parts: [], capacity: hoursOn(m, days, ctx) };
   // a week without working days (all holidays) still shows the allocation as it is planned
   const allDays = days.length ? days : workingDays(m, ws, we, ctx, new Set());
   for (const a of list) {

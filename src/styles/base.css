@@ -411,3 +411,25 @@ table.agrid { border-collapse: separate; border-spacing: 0; font-size: var(--fs-
 .diff-add { color: var(--ok); }
 .diff-del { color: var(--risk); }
 .preview-table td, .preview-table th { padding: 4px 8px; font-size: var(--fs-xs); white-space: nowrap; }
+
+/* ---- M4: leave, coverage, timesheets */
+.agrid.cal th, .agrid.cal td { padding: 4px 2px; min-width: 30px; }
+.agrid.cal th { line-height: 1.15; }
+.agrid.cal .we { background: var(--surface-2); }
+.lv { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; border: 0; font: inherit; font-size: var(--fs-xs); font-weight: 700; background: var(--accent-soft); color: var(--accent); cursor: pointer; padding: 0; }
+.lv.tent { background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, currentColor 22%, transparent) 4px 6px); }
+.lv.sick { background: var(--warn-soft); color: var(--warn); }
+.lv.hol { background: var(--surface-2); color: var(--text-3); cursor: default; }
+.lv.add { background: transparent; }
+.lv.add:hover, .lv.add:focus-visible { background: var(--surface-2); }
+.lv.add:hover::after { content: '+'; color: var(--text-3); }
+.legend .lv { width: 20px; height: 18px; font-size: 10px; cursor: default; }
+.covpct { display: inline-block; min-width: 26px; border-radius: 6px; padding: 2px 0; font-weight: 700; font-size: 11px; }
+.covpct.ok { color: var(--ok); }
+.covpct.amber { background: var(--warn-soft); color: var(--warn); }
+.covpct.red { background: var(--risk-soft); color: var(--risk); }
+.ts-row { padding: 10px 16px; align-items: center; flex-wrap: wrap; }
+.ts-row .seg button { padding: 6px 10px; font-size: var(--fs-xs); }
+@media (max-width: 599px) { .ts-row .seg { width: 100%; display: flex; } .ts-row .seg button { flex: 1; } }
+.table.plain tbody tr { cursor: default; }
+.table.plain tbody tr:hover td { background: none; }

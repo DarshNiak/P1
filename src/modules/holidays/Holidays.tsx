@@ -1,6 +1,6 @@
-// Holiday calendars (PRD LEV-02): one per location; members link to one. Coverage planning uses them from M4.
+// Holiday calendars (PRD LEV-02): one per location; members link to one. Holidays and peak periods feed coverage (M4).
 import { useState } from 'preact/hooks';
-import { formatDate, isValidISODate, todayISO, weekday } from '../../core/dates';
+import { addDays, formatDate, isValidISODate, todayISO, weekday } from '../../core/dates';
 import type { HolidayCalendar } from '../../core/model/types';
 import { SETTINGS_ID } from '../../core/model/types';
 import { go } from '../../app/router';
@@ -168,9 +168,49 @@ export function CalendarDetail({ params }: { params: Record<string, string> }) {
         </form>
       </Card>
 
+      <PeaksCard cal={cal} />
+
       {editing && <CalendarForm cal={cal} onClose={() => setEditing(false)} />}
       {importing && <HolidayImport cal={cal} onClose={() => setImporting(false)} />}
     </div>
+  );
+}
+
+/** Peak periods (LEV-06): weeks when many people want leave; Leave & coverage plans them 4 weeks ahead. */
+function PeaksCard({ cal }: { cal: HolidayCalendar }) {
+  const today = todayISO();
+  const [f, set] = useForm({ name: '', start: undefined as string | undefined, end: undefined as string | undefined });
+  const add = async (e: Event) => {
+    e.preventDefault();
+    if (!f.start || !f.end || f.end < f.start) { toast('Pick a first and a last day', { kind: 'error' }); return; }
+    const name = f.name.trim() || 'Peak period';
+    const res = await run(`Added ${name}`, () => app.cmd.update('holidayCalendar', cal.id, {
+      peaks: [...cal.peaks.filter(p => p.start !== f.start), { name, start: f.start!, end: f.end! }].sort((a, b) => a.start.localeCompare(b.start)),
+    }, `Added peak period ${name}`));
+    if (res.ok) { set('name', ''); set('start', undefined); set('end', undefined); }
+  };
+  const remove = (start: string) => run('Removed peak period', () => app.cmd.update('holidayCalendar', cal.id, { peaks: cal.peaks.filter(p => p.start !== start) }, 'Removed peak period'));
+  const shown = cal.peaks.filter(p => p.end >= addDays(today, -60));
+  return (
+    <Card title="Peak periods">
+      <p class="muted small" style={{ margin: 0 }}>Weeks when many people want leave (year end, festival weeks). <a href="#/leave">Leave & coverage</a> shows the expected coverage and reminds you 4 weeks ahead to agree who is on duty.</p>
+      {shown.length > 0 && <div>{shown.map(p => (
+        <div key={p.start} class="hol-row" style={{ borderBottom: '1px solid var(--border)' }}>
+          <span class="n"><b>{p.name}</b> <span class="muted small">{formatDate(p.start, { weekday: true })} – {formatDate(p.end, { weekday: true })}</span></span>
+          <a class="btn sm ghost" href={`#/leave/plan/${p.start}`}>Plan</a>
+          <button class="icon-btn" aria-label={`Remove ${p.name}`} onClick={() => remove(p.start)}><Icon name="x" /></button>
+        </div>
+      ))}</div>}
+      <form class="stack" onSubmit={add}>
+        <p class="section-title">Add a peak period</p>
+        <Text label="Name" value={f.name} set={v => set('name', v)} maxLength={80} placeholder="e.g. Year end" />
+        <div class="row2">
+          <DateField label="First day" value={f.start} set={v => { set('start', v); if (v && (!f.end || f.end < v)) set('end', v); }} />
+          <DateField label="Last day" value={f.end} set={v => set('end', v)} />
+        </div>
+        <div class="actions end"><button type="submit" class="btn"><Icon name="plus" />Add period</button></div>
+      </form>
+    </Card>
   );
 }
 

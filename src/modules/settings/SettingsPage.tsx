@@ -1,6 +1,6 @@
 // Settings (PRD §6.22): team, appearance, data (export / import / snapshots / erase), about.
-import { useEffect, useState } from 'preact/hooks';
-import { APP_NAME, SCHEMA_VERSION, VERSION } from '../../config';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { APP_NAME, DEFAULTS, SCHEMA_VERSION, VERSION } from '../../config';
 import { deviceId } from '../../core/ids';
 import { formatDate, relativeDays, todayISO } from '../../core/dates';
 import { planImport } from '../../core/io/backup';
@@ -17,6 +17,7 @@ import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { ExportSheet, ImportSheet } from './Backup';
 import { SyncSummaryCard } from './Sync';
+import { RemindersSheet } from '../timesheets/Timesheets';
 import { cloudAvailable, signOutDevice, syncView } from '../../app/sync';
 
 export function TeamSettings() {
@@ -48,6 +49,41 @@ export function TeamSettings() {
         <Check checked={f.countMeInMetrics} set={v => set('countMeInMetrics', v)}>Count me in team numbers (utilization, bench, …)</Check>
         <div class="actions end"><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
       </form>
+    </Card>
+  );
+}
+
+function RulesCard() {
+  const s = settings();
+  const init = () => ({ coverageMinPct: (s.coverageMinPct ?? DEFAULTS.coverageMinPct) as number | undefined, monthEndRule: s.monthEndRule ?? DEFAULTS.monthEndRule,
+    timesheetHour: (s.timesheetHour ?? DEFAULTS.timesheetHour) as number | undefined, timesheetDeadline: s.timesheetDeadline ?? DEFAULTS.timesheetDeadline });
+  const [f, set, setAll] = useForm(init());
+  const [reminders, setReminders] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  // refresh the form when the settings change elsewhere (sync, undo), not on the first render
+  const seen = useRef(s.rev);
+  useEffect(() => { if (seen.current !== s.rev) { seen.current = s.rev; setAll(init()); } }, [s.rev]);
+  const cur = init();
+  const dirty = (Object.keys(cur) as (keyof typeof cur)[]).some(k => f[k] !== cur[k]);
+  const save = async (e: Event) => {
+    e.preventDefault();
+    const res = await run('Saved the rules', () => app.cmd.upsert('settings', SETTINGS_ID, { ...f, timesheetDeadline: f.timesheetDeadline.trim() || DEFAULTS.timesheetDeadline }, 'Saved coverage and timesheet rules'));
+    setProblems(res.ok ? [] : res.problems);
+  };
+  return (
+    <Card title="Coverage & timesheets">
+      <form class="form" onSubmit={save}>
+        <Errors list={problems} />
+        <NumberField label="Minimum at work on a working day (%)" hint="Days below are red, days at the rule amber." value={f.coverageMinPct} set={v => set('coverageMinPct', v)} min={0} max={100} step={5} />
+        <div class="field"><span class="label">Month-end timesheet</span>
+          <Seg label="Month-end timesheet" block value={f.monthEndRule} set={v => set('monthEndRule', v)} options={[{ value: 'last-working', label: 'Last working day' }, { value: 'last-calendar', label: 'Last calendar day' }]} /></div>
+        <div class="row2">
+          <NumberField label="Remind from (hour)" hint="On due days, and in calendar reminders" value={f.timesheetHour} set={v => set('timesheetHour', v)} min={0} max={23} />
+          <Text label="Deadline in messages" value={f.timesheetDeadline} set={v => set('timesheetDeadline', v)} maxLength={40} />
+        </div>
+        <div class="actions"><button type="button" class="btn" onClick={() => setReminders(true)}><Icon name="calendar" />Calendar reminders</button><span class="spacer" /><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
+      </form>
+      {reminders && <RemindersSheet onClose={() => setReminders(false)} />}
     </Card>
   );
 }
@@ -155,7 +191,7 @@ export function SettingsPage() {
     <div class="page">
       <div class="page-head"><div class="grow"><h1>Settings</h1></div></div>
       <div class="grid2">
-        <div class="stack"><TeamSettings /><Appearance /></div>
+        <div class="stack"><TeamSettings /><RulesCard /><Appearance /></div>
         <div class="stack"><SyncSummaryCard /><DataCard /><About /></div>
       </div>
     </div>

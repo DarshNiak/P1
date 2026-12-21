@@ -1,6 +1,7 @@
 // Selectors for the M1 records and the TeamData snapshot the rules and Lead Coach work on.
 import { todayISO } from '../core/dates';
 import type { AllocCtx } from '../core/calc/alloc';
+import type { CoverageCtx } from '../core/calc/leave';
 import type { TeamData } from '../core/calc/people';
 import type { Member, Note, OneOnOne, OpenPoint, Win } from '../core/model/types';
 import { app, calendars, lastExportAt, me, members, settings, stakeholders } from './state';
@@ -19,8 +20,17 @@ export const shortName = (id: string) => { const m = memberById(id); return m ? 
 export function allocCtx(): AllocCtx {
   return {
     settings: settings(), calendars: calendars(), projects: app.repo.list('project'),
-    allocations: app.repo.list('allocation'), workloads: app.repo.list('workload'),
+    allocations: app.repo.list('allocation'), workloads: app.repo.list('workload'), leaves: app.repo.list('leave'),
   };
+}
+/** The allocation context plus leave and the coverage roster, for coverage and timesheets. */
+export function coverageCtx(): CoverageCtx {
+  return { ...allocCtx(), leaves: app.repo.list('leave'), dutyDays: app.repo.list('dutyDay') };
+}
+/** The people coverage and timesheets count: the team (and Me when "count me" is on). */
+export function coverageTeam(): Member[] {
+  const s = settings(), m = me();
+  return s.countMeInMetrics && m ? [...members(), m] : members();
 }
 export const importBatches = () => app.repo.list('importBatch').slice().sort((a, b) => b.at.localeCompare(a.at));
 export const projectName = (id: string) => app.repo.find('project', id)?.name ?? 'Unknown project';
@@ -46,5 +56,7 @@ export function teamData(now = new Date()): TeamData {
     syncOn: !['off', 'unavailable'].includes(syncView.value.phase),
     alloc: allocCtx(),
     batches: importBatches(),
+    dutyDays: app.repo.list('dutyDay'),
+    timesheetChecks: app.repo.list('timesheetCheck'),
   };
 }

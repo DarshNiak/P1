@@ -13,6 +13,7 @@ import { PointRow } from '../points/Points';
 import { WinForm } from '../wins/WinForm';
 import { WinRow } from '../wins/Wins';
 import { AllocationSummary } from '../allocation/MemberAlloc';
+import { MemberLeave } from '../leave/Leave';
 
 type Sheet = null | 'point' | 'win' | 'note' | { point: OpenPoint } | { win: Win } | { note: Note };
 
@@ -54,6 +55,7 @@ export function MemberActivity({ m }: { m: Member }) {
 
       <div class="grid2">
         {!m.isMe && <AllocationSummary m={m} />}
+        <MemberLeave m={m} />
         <Card title={`Open points${points.length ? ` (${points.length})` : ''}`}>
           {points.length === 0 ? <p class="muted small">Nothing open.</p> : <ul class="list">{points.slice(0, showN * 2).map(p => <PointRow key={p.id} p={p} onOpen={p => setSheet({ point: p })} showAbout={false} />)}</ul>}
         </Card>
