@@ -10,7 +10,7 @@ const PROJECT: CloudConfig | null = null;
 
 /** Local Firebase emulators, used only by builds made with VITE_EMULATOR=1 (browser tests). */
 const EMULATOR: CloudConfig = {
-  apiKey: 'fake-api-key', projectId: 'demo-tc',
+  apiKey: 'AIzaSyBjl6MkGHF9kJPehxGPChqlJH_eY5thmbk', projectId: 'teamp1-b6949',
   authUrl: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1',
   tokenUrl: 'http://127.0.0.1:9099/securetoken.googleapis.com/v1',
   firestoreUrl: 'http://127.0.0.1:8080/v1',
