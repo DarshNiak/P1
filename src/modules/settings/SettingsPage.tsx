@@ -1,0 +1,160 @@
+// Settings (PRD §6.22): team, appearance, data (export / import / snapshots / erase), about.
+import { useEffect, useState } from 'preact/hooks';
+import { APP_NAME, SCHEMA_VERSION, VERSION } from '../../config';
+import { deviceId } from '../../core/ids';
+import { formatDate, relativeDays, todayISO } from '../../core/dates';
+import { planImport } from '../../core/io/backup';
+import { safetySnapshot } from '../../core/io/snapshots';
+import type { SnapshotInfo } from '../../core/db/backend';
+import { SETTINGS_ID } from '../../core/model/types';
+import { density, setDensity, setTextSize, setTheme, textSize, theme } from '../../app/prefs';
+import { app, calendars, lastExportAt, run, settings } from '../../app/state';
+import { checkForUpdate } from '../../app/update';
+import { Card } from '../../ui/bits';
+import { confirmDialog } from '../../ui/dialog';
+import { Check, Errors, NumberField, Seg, Select, Text, WeekdayPicker, useForm } from '../../ui/form';
+import { Icon } from '../../ui/icons';
+import { toast } from '../../ui/toast';
+import { ExportSheet, ImportSheet } from './Backup';
+
+export function TeamSettings() {
+  const s = settings();
+  const [f, set, setAll] = useForm({ teamName: s.teamName, workingDays: s.workingDays, hoursPerDay: s.hoursPerDay as number | undefined, weekStart: String(s.weekStart), defaultCalendarId: s.defaultCalendarId ?? '', countMeInMetrics: s.countMeInMetrics });
+  const [problems, setProblems] = useState<string[]>([]);
+  useEffect(() => { setAll({ teamName: s.teamName, workingDays: s.workingDays, hoursPerDay: s.hoursPerDay, weekStart: String(s.weekStart), defaultCalendarId: s.defaultCalendarId ?? '', countMeInMetrics: s.countMeInMetrics }); }, [s.rev]);
+  const dirty = f.teamName !== s.teamName || f.workingDays.join() !== s.workingDays.join() || f.hoursPerDay !== s.hoursPerDay || f.weekStart !== String(s.weekStart) || f.defaultCalendarId !== (s.defaultCalendarId ?? '') || f.countMeInMetrics !== s.countMeInMetrics;
+  const save = async (e: Event) => {
+    e.preventDefault();
+    const res = await run('Saved team settings', () => app.cmd.upsert('settings', SETTINGS_ID, {
+      teamName: f.teamName, workingDays: f.workingDays, hoursPerDay: f.hoursPerDay, weekStart: Number(f.weekStart) as 0 | 1 | 6,
+      defaultCalendarId: f.defaultCalendarId || undefined, countMeInMetrics: f.countMeInMetrics,
+    }, 'Saved team settings'));
+    setProblems(res.ok ? [] : res.problems);
+  };
+  return (
+    <Card title="Team">
+      <form class="form" onSubmit={save}>
+        <Errors list={problems} />
+        <Text label="Team name" value={f.teamName} set={v => set('teamName', v)} maxLength={80} />
+        <WeekdayPicker label="Working days" value={f.workingDays} set={v => set('workingDays', v)} />
+        <div class="row2">
+          <NumberField label="Hours per day" value={f.hoursPerDay} set={v => set('hoursPerDay', v)} min={1} max={24} step={0.5} />
+          <Select label="Week starts on" value={f.weekStart} set={v => set('weekStart', v)} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }, { value: '6', label: 'Saturday' }]} />
+        </div>
+        <Select label="Default holiday calendar" value={f.defaultCalendarId} set={v => set('defaultCalendarId', v)}
+          options={[{ value: '', label: 'None' }, ...calendars().map(c => ({ value: c.id, label: c.name }))]} />
+        <Check checked={f.countMeInMetrics} set={v => set('countMeInMetrics', v)}>Count me in team numbers (utilization, bench, …)</Check>
+        <div class="actions end"><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
+      </form>
+    </Card>
+  );
+}
+
+function Appearance() {
+  return (
+    <Card title="Appearance (this device)">
+      <div class="field"><span class="label">Detail level</span>
+        <Seg label="Detail level" block value={density.value} set={setDensity} options={[{ value: 'focus', label: 'Focus (minimal)' }, { value: 'full', label: 'Full (everything)' }]} />
+        <span class="hint">Also the switch in the top bar, or the D key on a PC.</span>
+      </div>
+      <div class="field"><span class="label">Theme</span>
+        <Seg label="Theme" block value={theme.value} set={setTheme} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+      </div>
+      <div class="field"><span class="label">Text size</span>
+        <Seg label="Text size" block value={textSize.value} set={setTextSize} options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }]} />
+      </div>
+    </Card>
+  );
+}
+
+const REASONS: Record<string, string> = { daily: 'Daily copy', 'before-import': 'Before an import', 'before-restore': 'Before a restore', 'before-erase': 'Before erase' };
+
+function DataCard() {
+  const [sheet, setSheet] = useState<'export' | 'import' | null>(null);
+  const [snaps, setSnaps] = useState<SnapshotInfo[]>([]);
+  const reload = () => app.backend.listSnapshots().then(setSnaps);
+  useEffect(() => { void reload(); }, []);
+  const last = lastExportAt.value;
+
+  const restore = async (s: SnapshotInfo) => {
+    if (!await confirmDialog({ title: 'Restore this snapshot?', confirm: 'Restore', danger: true, typeToConfirm: 'RESTORE',
+      body: `Your data goes back to ${formatDate(s.createdAt.slice(0, 10))} ${s.createdAt.slice(11, 16)} UTC (${s.count} items). A safety copy of the current data is kept first.` })) return;
+    const snap = await app.backend.getSnapshot(s.id);
+    if (!snap) { toast('Snapshot not found', { kind: 'error' }); return; }
+    await safetySnapshot(app.backend, app.repo.all(), 'before-restore');
+    const plan = planImport(app.repo.all(), snap.records, 'replace', new Date().toISOString(), deviceId());
+    await app.cmd.importRecords(plan.write);
+    toast('Snapshot restored');
+    void reload();
+  };
+
+  const erase = async () => {
+    if (!await confirmDialog({ title: 'Erase all data on this device?', danger: true, confirm: 'Erase everything', typeToConfirm: 'ERASE',
+      body: <><p>Every member, setting, snapshot and preference on this device is deleted, and the app starts empty.</p><p>Export a backup first if you want to keep anything.</p></> })) return;
+    await app.backend.destroy();
+    try { Object.keys(localStorage).filter(k => k.startsWith('tc.')).forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
+    location.hash = '';
+    location.reload();
+  };
+
+  return (
+    <Card title="Data & backups">
+      <p class="muted small">
+        Everything is stored on this device. {last ? <>Last export: <b>{relativeDays(last.slice(0, 10), todayISO())}</b>.</> : <b>No export yet.</b>} Export regularly and keep the file somewhere safe; it is also how you move data to another device until cloud sync arrives.
+      </p>
+      <div class="actions">
+        <button class="btn primary" onClick={() => setSheet('export')}><Icon name="download" />Export everything</button>
+        <button class="btn" onClick={() => setSheet('import')}><Icon name="upload" />Import a backup</button>
+      </div>
+      <p class="section-title" style={{ marginTop: '8px' }}>Local snapshots</p>
+      {snaps.length === 0 ? <p class="faint small">A copy of your data is kept automatically each day you use the app (last 14), and before every import or restore.</p> : (
+        <ul class="list">
+          {snaps.map(s => (
+            <li key={s.id} class="hol-row">
+              <span class="n"><b>{formatDate(s.createdAt.slice(0, 10), { weekday: true })}</b> <span class="faint small">{new Date(s.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {REASONS[s.reason] ?? s.reason} · {s.count} items</span></span>
+              <button class="btn sm" onClick={() => restore(s)}>Restore</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p class="section-title" style={{ marginTop: '8px' }}>Danger zone</p>
+      <div><button class="btn danger" onClick={erase}><Icon name="trash" />Erase all data on this device</button></div>
+      {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
+      {sheet === 'import' && <ImportSheet onClose={() => { setSheet(null); void reload(); }} />}
+    </Card>
+  );
+}
+
+function About() {
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    const v = await checkForUpdate(true);
+    setChecking(false);
+    if (v === null) toast('Could not check right now (offline?)');
+    else if (v === VERSION) toast(`You have the latest version (v${VERSION})`);
+  };
+  return (
+    <Card title="About">
+      <dl class="kv">
+        <dt>App</dt><dd>{APP_NAME} v{VERSION}</dd>
+        <dt>Data format</dt><dd>{SCHEMA_VERSION}</dd>
+        <dt>This device</dt><dd><code>{deviceId()}</code></dd>
+        <dt>Storage</dt><dd>On this device (IndexedDB). Cloud sync: not switched on.</dd>
+      </dl>
+      <div><button class="btn sm" disabled={checking} onClick={check}><Icon name="refresh" />Check for a new version</button></div>
+    </Card>
+  );
+}
+
+export function SettingsPage() {
+  return (
+    <div class="page">
+      <div class="page-head"><div class="grow"><h1>Settings</h1></div></div>
+      <div class="grid2">
+        <div class="stack"><TeamSettings /><Appearance /></div>
+        <div class="stack"><DataCard /><About /></div>
+      </div>
+    </div>
+  );
+}

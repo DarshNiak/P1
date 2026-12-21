@@ -491,7 +491,7 @@ There is no AI in the app. Instead the app produces a self-explaining file that 
 | ID | Pri | Requirement |
 |---|---|---|
 | EXP-01 | M | **Export everything** button (Settings → Data, and in the "More" menu): one file `team-compass-backup-<date>.json` with every record, settings, mappings, report snapshots and AI exchange history, plus `format`, `schemaVersion`, `exportedAt`, `appVersion` and a checksum. |
-| EXP-02 | M | Export choice: **Encrypted** (default; AES-GCM with your passphrase, §12.2; extension `.tcbak`) or **Plain JSON** (warning shown). |
+| EXP-02 | M | Export choice: **Encrypted** (default; AES-GCM with your passphrase, §12.2; file `team-compass-backup-<date>.encrypted.json`) or **Plain JSON** (warning shown). Both end in `.json` because iPhone file pickers grey out unknown extensions. |
 | EXP-03 | M | **Import / restore:** validate and migrate to the current schema; preview counts by type; modes **Merge** (by record id; newer `updatedAt` wins; nothing deleted) or **Replace all** (typed confirmation; an automatic local snapshot is taken first). |
 | EXP-04 | M | **Automatic local snapshots** on the device: one per day when data changed, keep 14; restore from Settings → Data. |
 | EXP-05 | S | **Readable export:** an Excel workbook (`.xlsx`, one sheet per type: Members, Allocation, Workload, Leave, Goals & KRs, Learning, Wins, Open points, Pipeline, Timesheets) and the same as a ZIP of CSV files. |
@@ -1006,6 +1006,8 @@ Each milestone: code + unit tests + Playwright smoke on phone and desktop + depl
 | M10+ | Connectors | Smartsheet API via Worker proxy, calendar/OneDrive targets, field-level sync merge, scenario compare | As needed |
 
 Until M2 is done, move data between phone and PC with export/import.
+
+> **M0 built (v0.1.0, 2026-12-21):** Vite + TypeScript + Preact app shell (sidebar on PC, bottom bar on phone, hash routes), Focus ⇄ Full switch (`D`), module registry (`src/modules/index.ts`), IndexedDB storage with an outbox ready for sync, command layer with validation and undo (`Ctrl+Z`, toast Undo), first-run setup with no dummy data (about you + manager, work week, holiday calendar by paste, team by name or pasted list), members (+ Me, archive/restore, permanent delete with typed confirmation, personal section), stakeholders, holiday calendars (paste list in many date formats, `.ics` import, peak periods stored for M4), Settings (team, appearance, data, about), full export (plain or encrypted: PBKDF2-SHA-256 600k → AES-GCM-256 over gzip) and import (merge or replace with a safety snapshot), daily local snapshots (14) with restore, erase device, PWA (manifest, icons, service worker, `version.json` update banner), CSP on the built page. Tests: 24 unit tests (Vitest) and a browser smoke test on phone and desktop sizes (`npm run e2e`). Not built in M0: app lock (comes with sync in M2), the `.tcbak` extension (replaced by `.encrypted.json`, see EXP-02). CI runs the unit tests before deploying; the browser smoke test runs locally only.
 
 ---
 

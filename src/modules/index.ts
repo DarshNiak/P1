@@ -1,0 +1,32 @@
+// The module registry (PRD §9.4). Adding a feature = add a folder under src/modules/ and one line here.
+import { match } from '../app/router';
+import { holidaysModule } from './holidays';
+import { membersModule } from './members';
+import { settingsModule } from './settings';
+import { stakeholdersModule } from './stakeholders';
+import { todayModule } from './today';
+import type { ModuleManifest, NavDef, RouteDef, TodayCardDef } from './types';
+
+export const MODULES: ModuleManifest[] = [
+  todayModule,
+  membersModule,
+  stakeholdersModule,
+  holidaysModule,
+  settingsModule,
+];
+
+export function navItems(): NavDef[] {
+  return MODULES.flatMap(m => m.nav ?? []).sort((a, b) => a.order - b.order);
+}
+
+export function todayCards(): TodayCardDef[] {
+  return MODULES.flatMap(m => m.todayCards ?? []).sort((a, b) => a.order - b.order);
+}
+
+export function resolveRoute(path: string): { route: RouteDef; params: Record<string, string> } | null {
+  for (const m of MODULES) for (const r of m.routes) {
+    const params = match(r.path, path);
+    if (params) return { route: r, params };
+  }
+  return null;
+}
