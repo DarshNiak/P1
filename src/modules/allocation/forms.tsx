@@ -8,7 +8,7 @@ import { PROJECT_KIND_LABELS, type Allocation, type AllocationLayer, type Projec
 import { app, members, run, settings } from '../../app/state';
 import { confirmDialog } from '../../ui/dialog';
 import { Area, DateField, Errors, NumberField, Seg, Select, Text, joinList, splitList, useForm } from '../../ui/form';
-import { Scale } from '../../ui/pickers';
+import { MemberPicker, Scale } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
 
 const kindOptions = (Object.keys(PROJECT_KIND_LABELS) as ProjectKind[]).map(k => ({ value: k, label: PROJECT_KIND_LABELS[k] }));
@@ -60,15 +60,15 @@ export function ProjectForm({ project, onClose, onSaved }: { project?: Project; 
   );
 }
 
-export function AllocationForm({ allocation, memberId, layer, onClose }: { allocation?: Allocation; memberId?: string; layer?: AllocationLayer; onClose: () => void }) {
+export function AllocationForm({ allocation, memberId, layer, start, onClose }: { allocation?: Allocation; memberId?: string; layer?: AllocationLayer; start?: string; onClose: () => void }) {
   const projects = app.repo.list('project').filter(p => p.status === 'active' || p.id === allocation?.projectId).sort((a, b) => a.name.localeCompare(b.name));
   const today = todayISO();
   const [f, set] = useForm({
-    memberId: allocation?.memberId ?? memberId ?? '',
-    projectId: allocation?.projectId ?? projects[0]?.id ?? '',
+    memberIds: allocation ? [allocation.memberId] : memberId ? [memberId] : [] as string[],
+    projectId: allocation?.projectId ?? projects[0]?.id ?? '__new',
     newProject: '',
-    start: allocation?.start ?? weekStartOf(today, settings().weekStart),
-    end: allocation?.end ?? addDays(today, 90),
+    start: allocation?.start ?? start ?? weekStartOf(today, settings().weekStart),
+    end: allocation?.end ?? addDays(start ?? today, 90),
     unit: allocation?.hoursPerWeek !== undefined && allocation.percent === undefined ? 'hours' : 'percent',
     value: allocation ? (allocation.percent ?? allocation.hoursPerWeek) : 100,
     layer: allocation?.layer ?? layer ?? 'manual',
@@ -80,7 +80,8 @@ export function AllocationForm({ allocation, memberId, layer, onClose }: { alloc
   const fromSmartsheet = allocation?.layer === 'smartsheet';
   const save = async (e?: Event) => {
     e?.preventDefault();
-    const label = allocation ? 'Saved allocation' : f.layer === 'plan' ? 'Added to my plan' : 'Added allocation';
+    const n = f.memberIds.length;
+    const label = allocation ? 'Saved allocation' : f.layer === 'plan' ? 'Added to my plan' : n > 1 ? `Added ${n} allocations` : 'Added allocation';
     const res = await run(label, async () => {
       let projectId = f.projectId;
       const changes = [];
@@ -89,13 +90,16 @@ export function AllocationForm({ allocation, memberId, layer, onClose }: { alloc
         projectId = ulid();
         changes.push({ id: projectId, type: 'project' as const, next: { name: f.newProject, kind: f.layer === 'plan' ? 'presales' : 'billable', status: 'active', aliases: [] } });
       }
-      const fields = {
-        memberId: f.memberId, projectId, start: f.start, end: f.end, layer: f.layer, confidence: f.confidence, role: f.role, note: f.note,
-        percent: f.unit === 'percent' ? f.value : undefined, hoursPerWeek: f.unit === 'hours' ? f.value : undefined,
-        batchId: allocation?.batchId,
-      };
-      const id = allocation?.id ?? ulid();
-      changes.push({ id, type: 'allocation' as const, next: fields });
+      if (!f.memberIds.length) throw new Error('Pick who it is for.');
+      // a new allocation can be for several people at once (one record each)
+      for (const mid of f.memberIds) {
+        const fields = {
+          memberId: mid, projectId, start: f.start, end: f.end, layer: f.layer, confidence: f.confidence, role: f.role, note: f.note,
+          percent: f.unit === 'percent' ? f.value : undefined, hoursPerWeek: f.unit === 'hours' ? f.value : undefined,
+          batchId: allocation?.batchId,
+        };
+        changes.push({ id: allocation?.id ?? ulid(), type: 'allocation' as const, next: fields });
+      }
       return app.cmd.apply(label, changes);
     });
     if (res.ok) onClose(); else setProblems(res.problems);
@@ -111,7 +115,7 @@ export function AllocationForm({ allocation, memberId, layer, onClose }: { alloc
       <form id="alloc-form" class="form" onSubmit={save}>
         <Errors list={problems} />
         {fromSmartsheet && <p class="notice warn small" style={{ margin: 0 }}>From a Smartsheet import: the next import replaces changes made here.</p>}
-        {!memberId && <Select label="Member" value={f.memberId} set={v => set('memberId', v)} options={[{ value: '', label: 'Pick…' }, ...members().map(m => ({ value: m.id, label: m.name }))]} />}
+        {!memberId && !allocation && <MemberPicker label="Who (one or more)" multi value={f.memberIds} set={v => set('memberIds', v)} list={members()} />}
         <Select label="Project" value={f.projectId} set={v => set('projectId', v)} options={[...projects.map(p => ({ value: p.id, label: p.name + (p.client ? ` (${p.client})` : '') })), { value: '__new', label: '+ New project…' }]} />
         {f.projectId === '__new' && <Text label="New project name" value={f.newProject} set={v => set('newProject', v)} maxLength={120} autoFocus />}
         <div class="row2">

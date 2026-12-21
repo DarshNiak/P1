@@ -81,10 +81,10 @@ function xlsx(rows) {
   const d = await desk.newPage();
   const errs = watchErrors(d, 'desktop');
   await setup(d);
-  check(await d.getByRole('link', { name: 'Import your Smartsheet allocation' }).isVisible(), 'setup checklist asks for the Smartsheet import');
+  check(await d.getByRole('link', { name: "Enter or import your team's allocation" }).isVisible(), 'setup checklist asks for the allocation');
   await d.locator('nav.side').getByRole('link', { name: 'Allocation' }).click();
   await d.getByRole('heading', { name: 'No allocation yet' }).waitFor();
-  await d.getByRole('link', { name: 'Import Smartsheet' }).click();
+  await d.getByRole('link', { name: 'Import a file or pasted cells' }).click();
   const [fc] = await Promise.all([d.waitForEvent('filechooser'), d.getByRole('button', { name: 'Choose file' }).click()]);
   await fc.setFiles(file);
   await d.getByText('4 allocations read').waitFor();

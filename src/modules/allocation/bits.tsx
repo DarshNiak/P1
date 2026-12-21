@@ -44,10 +44,10 @@ export function layerChip(a: Allocation) {
   </>;
 }
 
-export function WeekSheet({ m, w, onClose }: { m: Member; w: WeekAlloc; onClose: () => void }) {
+export function WeekSheet({ m, w, onClose, onAdd }: { m: Member; w: WeekAlloc; onClose: () => void; onAdd?: () => void }) {
   return (
     <Sheet title={`${m.shortName || m.name} · week of ${weekLabel(w.ws)}`} onClose={onClose}
-      footer={<><a class="btn" href={`#/allocation/member/${m.id}`} onClick={onClose}>All of {m.shortName || m.name}'s allocation</a><span class="spacer" /><button class="btn primary" onClick={onClose}>Close</button></>}>
+      footer={<><a class="btn" href={`#/allocation/member/${m.id}`} onClick={onClose}>All of {m.shortName || m.name}'s allocation</a><span class="spacer" />{onAdd && <button class="btn" onClick={onAdd}>Add</button>}<button class="btn primary" onClick={onClose}>Close</button></>}>
       <p class="muted small" style={{ margin: 0 }}>{formatDate(w.ws, { weekday: true })} – {formatDate(addDays(w.ws, 6), { weekday: true })} · capacity {w.capacity} h</p>
       {w.parts.length === 0 ? <p class="muted">Nothing allocated this week.</p> : (
         <ul class="list">

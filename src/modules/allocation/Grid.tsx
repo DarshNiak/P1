@@ -11,11 +11,13 @@ import { Card, Empty } from '../../ui/bits';
 import { Seg } from '../../ui/form';
 import { Icon } from '../../ui/icons';
 import { Cell, Legend, WeekSheet, weekLabel } from './bits';
+import { AllocationForm } from './forms';
 
 export function AllocationPage() {
   const [view, setView] = useState<'alloc' | 'load'>('alloc');
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<{ m: Member; w: WeekAlloc } | null>(null);
+  const [adding, setAdding] = useState<{ memberId?: string; start?: string } | null>(null);
   const ctx = allocCtx();
   const today = todayISO();
   const ws0 = weekStartOf(today, settings().weekStart);
@@ -37,13 +39,16 @@ export function AllocationPage() {
     <div class="page" style={full ? { maxWidth: 1400 } : undefined}>
       <div class="page-head">
         <div class="grow"><h1>Allocation</h1>
-          <p class="muted small">{last ? `Smartsheet imported ${daysBetween(last.at.slice(0, 10), today) === 0 ? 'today' : `${daysBetween(last.at.slice(0, 10), today)} days ago`}` : 'No Smartsheet import yet'} · <a href="#/projects">Projects</a> · <a href="#/allocation/import">Import history</a></p></div>
-        <div class="actions"><a class="btn primary" href="#/allocation/import/new"><Icon name="upload" />Import Smartsheet</a></div>
+          <p class="muted small">{last ? `Smartsheet imported ${daysBetween(last.at.slice(0, 10), today) === 0 ? 'today' : `${daysBetween(last.at.slice(0, 10), today)} days ago`} · ` : ''}<a href="#/projects">Projects</a>{last ? <> · <a href="#/allocation/import">Import history</a></> : null}</p></div>
+        <div class="actions">
+          <a class="btn primary" href="#/allocation/manual"><Icon name="edit" />Enter by hand</a>
+          <a class="btn" href="#/allocation/import/new"><Icon name="upload" />Import</a>
+        </div>
       </div>
 
       {team.length === 0 ? <Card><Empty icon="users" title="Add your team first" action={<a class="btn" href="#/team">Team</a>} /></Card> : noData ? (
-        <Card><Empty icon="grid" title="No allocation yet" action={<a class="btn primary" href="#/allocation/import/new">Import from Smartsheet</a>}>
-          Export your Smartsheet to Excel (or copy the cells) and import it. You can also add allocations by hand on each person's page.
+        <Card><Empty icon="grid" title="No allocation yet" action={<div class="actions" style={{ justifyContent: 'center' }}><a class="btn primary" href="#/allocation/manual">Enter by hand</a><a class="btn" href="#/allocation/import/new">Import a file or pasted cells</a></div>}>
+          Type in who works on which project, from when to when, at what %. If you can get an Excel or CSV file, or copy the cells from Smartsheet, you can import it instead.
         </Empty></Card>
       ) : (
         <>
@@ -88,7 +93,8 @@ export function AllocationPage() {
                           return <td key={ws} class={ws === ws0 ? 'now' : ''}><span class={`cell ${cls}`} style={{ cursor: 'default' }} title={l.actualHours !== undefined ? `${l.actualHours} h of ${l.capacity} h` : undefined}>{l.load !== undefined ? `${l.load}%` : '·'}</span></td>;
                         }
                         const w = weekAlloc(m, ws, ctx);
-                        return <td key={ws} class={ws === ws0 ? 'now' : ''}><Cell w={w} label={`${m.name}, week of ${weekLabel(ws)}`} onClick={() => setOpen({ m, w })} /></td>;
+                        // an empty week opens "add allocation" for that person and week
+                        return <td key={ws} class={ws === ws0 ? 'now' : ''}><Cell w={w} label={`${m.name}, week of ${weekLabel(ws)}`} onClick={() => w.parts.length ? setOpen({ m, w }) : setAdding({ memberId: m.id, start: ws })} /></td>;
                       })}
                     </tr>
                   ))}
@@ -102,7 +108,8 @@ export function AllocationPage() {
           </section>
         </>
       )}
-      {open && <WeekSheet m={open.m} w={open.w} onClose={() => setOpen(null)} />}
+      {open && <WeekSheet m={open.m} w={open.w} onClose={() => setOpen(null)} onAdd={() => { setAdding({ memberId: open.m.id, start: open.w.ws }); setOpen(null); }} />}
+      {adding && <AllocationForm memberId={adding.memberId} start={adding.start} onClose={() => setAdding(null)} />}
     </div>
   );
 }

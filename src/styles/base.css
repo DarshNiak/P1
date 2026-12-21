@@ -412,6 +412,11 @@ table.agrid { border-collapse: separate; border-spacing: 0; font-size: var(--fs-
 .diff-del { color: var(--risk); }
 .preview-table td, .preview-table th { padding: 4px 8px; font-size: var(--fs-xs); white-space: nowrap; }
 
+/* ---- allocation by hand */
+button.plain { background: none; border: 0; padding: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; min-width: 0; }
+.manual-row { align-items: center; flex-wrap: wrap; }
+.manual-row .s, .manual-row .t { overflow-wrap: anywhere; }
+
 /* ---- M4: leave, coverage, timesheets */
 .agrid.cal th, .agrid.cal td { padding: 4px 2px; min-width: 30px; }
 .agrid.cal th { line-height: 1.15; }

@@ -32,6 +32,7 @@ an allocation grid by week with bench, partial, full and over bands, this week's
 per member: weeks, allocations, *my plan* (hatched, never counted, one tap to ask your manager) and allocated vs
 worked hours, which the 1:1 pulse fills in; projects; nudges for overload, roll-offs, bench, a stale import and a
 gap between allocated and worked hours. Allocations are date ranges, so an import only replaces the period the file covers.
+**Manual entry (v0.5.2).** Allocation → *Enter by hand*: one card per person with what they are on now, *+4 wk* to extend, *End* to stop it today, and *Add* for one or several people at once. Tapping an empty grid cell also adds an allocation from that week. Import stays as it was.
 
 **M4 (leave, coverage & timesheets) built, v0.5.0.** Leave with half days and a warning when it would drop
 coverage below your rule (who else is out); a team calendar (month grid on a PC, two-week list on the phone) with
