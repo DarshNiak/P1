@@ -4,9 +4,8 @@
 // While it is null, the app works fully offline and Settings explains how to turn cloud sync on.
 import type { CloudConfig } from './core/sync/firestore';
 
-const PROJECT: CloudConfig | null = null;
-// Example:
-// const PROJECT: CloudConfig | null = { apiKey: 'AIza…', projectId: 'team-compass-12345' };
+// Project teamp1-b6949 (Spark plan) · Auth: Email/Password · Firestore: (default), production mode.
+const PROJECT: CloudConfig | null = { apiKey: 'AIzaSyBjl6MkGHF9kJPehxGPChqlJH_eY5thmbk', projectId: 'teamp1-b6949' };
 
 /** Local Firebase emulators, used only by builds made with VITE_EMULATOR=1 (browser tests). */
 const EMULATOR: CloudConfig = {
