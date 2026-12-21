@@ -41,7 +41,16 @@ planned 4 weeks ahead with who is on duty; leave lowers capacity in the allocati
 (every Friday and month end, moved before holidays), a checklist per date with friendly reminder texts to copy,
 compliance and on-time streaks; calendar reminders as an `.ics` file for Outlook or the phone; nudges for a break
 after 90 days, coverage plans and timesheets due.
-Next: M5 (goals, skills & learning).
+
+**M5 (goals, skills & learning) built, v0.6.0.** Goals with 1–4 key results (a goal cannot start without one),
+a guided builder with SMART hints and templates, key results typed in at check-ins or read from the data (learning
+hours, a skill level, a certification passed, items done, wins), progress against the time gone (on track, at risk,
+off track), check-ins from the goal or the 1:1. Your own skill list (the SAP starter list is one tap, never automatic),
+levels 0–4 with a target and date, a matrix on a PC and one person at a time on the phone, gaps. Learning items and
+paths (three templates: ABAP → ABAP Cloud & CAP, new to SAP → CAP, the lead), hours logged from the page, quick
+capture or the 1:1, pace over 4 weeks, ETA, stalled learning, certifications, a weekly target (higher on bench).
+Nudges: goal off track, learning stalled, no active goal.
+Next: M6 (pipeline & staffing).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

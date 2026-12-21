@@ -56,7 +56,8 @@ export function TeamSettings() {
 function RulesCard() {
   const s = settings();
   const init = () => ({ coverageMinPct: (s.coverageMinPct ?? DEFAULTS.coverageMinPct) as number | undefined, monthEndRule: s.monthEndRule ?? DEFAULTS.monthEndRule,
-    timesheetHour: (s.timesheetHour ?? DEFAULTS.timesheetHour) as number | undefined, timesheetDeadline: s.timesheetDeadline ?? DEFAULTS.timesheetDeadline });
+    timesheetHour: (s.timesheetHour ?? DEFAULTS.timesheetHour) as number | undefined, timesheetDeadline: s.timesheetDeadline ?? DEFAULTS.timesheetDeadline,
+    learningHoursTarget: (s.learningHoursTarget ?? DEFAULTS.learningHoursTarget) as number | undefined, benchLearningHours: (s.benchLearningHours ?? DEFAULTS.benchLearningHours) as number | undefined });
   const [f, set, setAll] = useForm(init());
   const [reminders, setReminders] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -67,11 +68,11 @@ function RulesCard() {
   const dirty = (Object.keys(cur) as (keyof typeof cur)[]).some(k => f[k] !== cur[k]);
   const save = async (e: Event) => {
     e.preventDefault();
-    const res = await run('Saved the rules', () => app.cmd.upsert('settings', SETTINGS_ID, { ...f, timesheetDeadline: f.timesheetDeadline.trim() || DEFAULTS.timesheetDeadline }, 'Saved coverage and timesheet rules'));
+    const res = await run('Saved the rules', () => app.cmd.upsert('settings', SETTINGS_ID, { ...f, timesheetDeadline: f.timesheetDeadline.trim() || DEFAULTS.timesheetDeadline }, 'Saved team rules'));
     setProblems(res.ok ? [] : res.problems);
   };
   return (
-    <Card title="Coverage & timesheets">
+    <Card title="Team rules">
       <form class="form" onSubmit={save}>
         <Errors list={problems} />
         <NumberField label="Minimum at work on a working day (%)" hint="Days below are red, days at the rule amber." value={f.coverageMinPct} set={v => set('coverageMinPct', v)} min={0} max={100} step={5} />
@@ -80,6 +81,10 @@ function RulesCard() {
         <div class="row2">
           <NumberField label="Remind from (hour)" hint="On due days, and in calendar reminders" value={f.timesheetHour} set={v => set('timesheetHour', v)} min={0} max={23} />
           <Text label="Deadline in messages" value={f.timesheetDeadline} set={v => set('timesheetDeadline', v)} maxLength={40} />
+        </div>
+        <div class="row2">
+          <NumberField label="Learning hours a week" hint="Target per person" value={f.learningHoursTarget} set={v => set('learningHoursTarget', v)} min={0} max={40} step={0.5} />
+          <NumberField label="On bench" hint="Target when under 20% allocated" value={f.benchLearningHours} set={v => set('benchLearningHours', v)} min={0} max={40} step={0.5} />
         </div>
         <div class="actions"><button type="button" class="btn" onClick={() => setReminders(true)}><Icon name="calendar" />Calendar reminders</button><span class="spacer" /><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
       </form>

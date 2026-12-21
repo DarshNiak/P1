@@ -1,6 +1,7 @@
 // Pure calculations over the team's records (no storage, no UI): 1:1 timing, wins, open points.
 import { addDays, daysBetween, weekday, type ISODate } from '../dates';
 import type { AllocCtx } from './alloc';
+import type { GrowthCtx } from './goals';
 import type { DutyDay, ImportBatch, TimesheetCheck, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, Settings, Stakeholder, Win } from '../model/types';
 
 /** Everything the rules and screens need, gathered once. */
@@ -27,6 +28,8 @@ export interface TeamData {
   /** M4: coverage roster and timesheet checks (leave is in alloc.leaves) */
   dutyDays?: DutyDay[];
   timesheetChecks?: TimesheetCheck[];
+  /** M5: goals, skills, learning */
+  growth?: GrowthCtx;
 }
 
 export const OLD_POINT_DAYS = 14;

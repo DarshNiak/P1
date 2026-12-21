@@ -132,7 +132,7 @@ async function addLeave(page, who, from, to) {
   // settings: coverage rule
   await d.goto(URL + '#/settings');
   await d.getByLabel('Minimum at work on a working day (%)').fill('30');
-  await d.locator('.card').filter({ hasText: 'Coverage & timesheets' }).getByRole('button', { name: 'Save' }).click();
+  await d.locator('.card').filter({ hasText: 'Team rules' }).getByRole('button', { name: 'Save' }).click();
   await d.getByText('Saved the rules').waitFor();
   await d.goto(URL + '#/leave');
   await d.getByRole('button', { name: 'Next month' }).click();

@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -149,6 +149,8 @@ export function normaliseSettings(r: Partial<Settings>): Fields<Settings> {
     monthEndRule: r.monthEndRule === 'last-calendar' ? 'last-calendar' : r.monthEndRule === 'last-working' ? 'last-working' : undefined,
     timesheetHour: num(r.timesheetHour, 0, 23),
     timesheetDeadline: optStr(r.timesheetDeadline, 40),
+    learningHoursTarget: num(r.learningHoursTarget, 0, 40),
+    benchLearningHours: num(r.benchLearningHours, 0, 40),
   };
 }
 export function validateSettings(s: Fields<Settings>): string[] {
@@ -401,6 +403,115 @@ export function normaliseTimesheetCheck(r: Partial<TimesheetCheck>): Fields<Time
   };
 }
 
+// ---- M5 records
+const level = (v: unknown): SkillLevel | undefined => { const n = Number(v); return v !== undefined && v !== null && v !== '' && Number.isInteger(n) && n >= 0 && n <= 4 ? (n as SkillLevel) : undefined; };
+const urlOrUndef = (v: unknown) => optStr(v, 500);
+const isUrl = (u: string | undefined) => !u || /^https?:\/\//i.test(u);
+const GOAL_CATS = ['project-readiness', 'skill', 'certification', 'visibility', 'delivery', 'personal', 'lead'] as const;
+const AUTO = ['learning-hours', 'skill-level', 'cert-passed', 'items-done', 'wins'] as const;
+
+function keyResult(x: any): KeyResult | null {
+  const metric = str(x?.metric, 160);
+  if (!metric) return null;
+  const unit = oneOf(x?.unit, ['%', 'hours', 'count', 'level', 'bool'] as const, 'count');
+  const n = (v: unknown, d: number) => { const k = Number(v); return Number.isFinite(k) ? Math.round(k * 100) / 100 : d; };
+  const bool = unit === 'bool';
+  const auto = AUTO.includes(x?.auto?.metric) ? { metric: x.auto.metric as AutoMetric, skillId: optStr(x.auto.skillId, 64), itemId: optStr(x.auto.itemId, 64) } : undefined;
+  return {
+    id: str(x?.id, 40) || cryptoId(), metric, unit,
+    baseline: bool ? 0 : n(x?.baseline, 0), target: bool ? 1 : n(x?.target, 0), current: bool ? (Number(x?.current) ? 1 : 0) : n(x?.current, n(x?.baseline, 0)),
+    direction: x?.direction === 'down' ? 'down' : 'up', auto,
+  };
+}
+function checkIn(x: any): CheckIn | null {
+  if (!isValidISODate(x?.on)) return null;
+  const values: Record<string, number> = {};
+  if (x.values && typeof x.values === 'object') for (const [k, v] of Object.entries(x.values)) { const n = Number(v); if (Number.isFinite(n) && k.length <= 40) values[k] = Math.round(n * 100) / 100; }
+  return { on: x.on, values, confidence: scale(x.confidence), note: optStr(x.note, 1000) };
+}
+export function normaliseGoal(r: Partial<Goal>): Fields<Goal> {
+  const status = oneOf(r.status, ['draft', 'active', 'achieved', 'missed', 'dropped'] as const, 'draft');
+  return {
+    memberId: str(r.memberId, 64), title: str(r.title, 200), why: optStr(r.why, 1000),
+    category: oneOf(r.category, GOAL_CATS, 'skill'), start: optDate(r.start) ?? '', due: optDate(r.due) ?? '', status,
+    keyResults: (Array.isArray(r.keyResults) ? r.keyResults : []).map(keyResult).filter((k): k is KeyResult => !!k).slice(0, 4),
+    checkIns: (Array.isArray(r.checkIns) ? r.checkIns : []).map(checkIn).filter((c): c is CheckIn => !!c).sort((a, b) => a.on.localeCompare(b.on)).slice(-200),
+    skillIds: ids(r.skillIds, 20),
+    closedOn: status === 'achieved' || status === 'missed' || status === 'dropped' ? optDate(r.closedOn) : undefined,
+  };
+}
+export function validateGoal(g: Fields<Goal>): string[] {
+  const e: string[] = [];
+  if (!g.memberId) e.push('Pick whose goal it is.');
+  if (!g.title) e.push('What is the goal?');
+  if (!g.start || !g.due) e.push('Start and due dates are required.');
+  else if (g.due <= g.start) e.push('The due date must be after the start.');
+  if (g.status !== 'draft' && !g.keyResults.length) e.push('Add at least one key result: a goal must be measurable.');
+  for (const k of g.keyResults) if (k.unit !== 'bool' && !k.auto && k.target === k.baseline) e.push(`"${k.metric}": the target must differ from the starting value.`);
+  return e;
+}
+
+export function normaliseSkill(r: Partial<Skill>): Fields<Skill> {
+  return { name: str(r.name, 80), category: str(r.category, 60) || 'Other', description: optStr(r.description, 500), pack: optStr(r.pack, 40) };
+}
+export function validateSkill(s: Fields<Skill>): string[] { return s.name ? [] : ['Skill name is required.']; }
+
+export function normaliseAssessment(r: Partial<SkillAssessment>): Fields<SkillAssessment> {
+  const src = (v: unknown): AssessSource => oneOf(v, ['self', 'lead', 'evidence'] as const, 'lead');
+  const history = (Array.isArray(r.history) ? r.history : [])
+    .filter(h => isValidISODate(h?.on) && level(h?.level) !== undefined)
+    .map(h => ({ on: h.on, level: level(h.level)!, source: src(h.source) }))
+    .sort((a, b) => a.on.localeCompare(b.on)).slice(-50);
+  return {
+    memberId: str(r.memberId, 64), skillId: str(r.skillId, 64), level: level(r.level) ?? 0, target: level(r.target),
+    targetBy: optDate(r.targetBy), assessedOn: optDate(r.assessedOn) ?? '', source: src(r.source), history,
+  };
+}
+export function validateAssessment(a: Fields<SkillAssessment>): string[] {
+  const e: string[] = [];
+  if (!a.memberId || !a.skillId) e.push('Pick a member and a skill.');
+  if (!a.assessedOn) e.push('Date is required.');
+  return e;
+}
+
+const LEARN_KINDS = ['course', 'certification', 'hands-on', 'reading', 'session-given', 'session-attended', 'mentoring'] as const;
+export function normaliseLearningItem(r: Partial<LearningItem>): Fields<LearningItem> {
+  const status = oneOf(r.status, ['planned', 'in-progress', 'done', 'dropped'] as const, 'planned');
+  const kind = oneOf(r.kind, LEARN_KINDS, 'course');
+  const c: any = r.cert ?? {};
+  const cert = kind === 'certification' ? {
+    examDate: optDate(c.examDate), result: c.result === 'pass' || c.result === 'fail' ? c.result as 'pass' | 'fail' : undefined,
+    resultOn: optDate(c.resultOn), credentialUrl: urlOrUndef(c.credentialUrl),
+  } : undefined;
+  const ord = Number(r.order);
+  return {
+    memberId: str(r.memberId, 64), title: str(r.title, 200), kind, provider: optStr(r.provider, 80), url: urlOrUndef(r.url),
+    skillIds: ids(r.skillIds, 20), goalId: optStr(r.goalId, 64), path: optStr(r.path, 80),
+    order: Number.isFinite(ord) && r.order !== undefined ? Math.round(ord) : undefined, plannedHours: num(r.plannedHours, 0, 1000),
+    status, start: optDate(r.start), due: optDate(r.due), doneOn: status === 'done' ? optDate(r.doneOn) : undefined,
+    evidenceUrl: urlOrUndef(r.evidenceUrl), cert, note: optStr(r.note, 2000),
+  };
+}
+export function validateLearningItem(i: Fields<LearningItem>): string[] {
+  const e: string[] = [];
+  if (!i.memberId) e.push('Pick a member.');
+  if (!i.title) e.push('What is it?');
+  if (i.start && i.due && i.due < i.start) e.push('The due date cannot be before the start.');
+  if (!isUrl(i.url) || !isUrl(i.evidenceUrl) || !isUrl(i.cert?.credentialUrl)) e.push('Links must start with http:// or https://');
+  return e;
+}
+
+export function normaliseLearningLog(r: Partial<LearningLog>): Fields<LearningLog> {
+  return { memberId: str(r.memberId, 64), on: optDate(r.on) ?? '', hours: num(r.hours, 0, 24) ?? 0, itemId: optStr(r.itemId, 64), note: optStr(r.note, 500) };
+}
+export function validateLearningLog(l: Fields<LearningLog>): string[] {
+  const e: string[] = [];
+  if (!l.memberId) e.push('Pick a member.');
+  if (!l.on) e.push('Date is required.');
+  if (!(l.hours > 0)) e.push('Hours must be more than 0 (at most 24 a day).');
+  return e;
+}
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -423,6 +534,11 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'leave': { const f = normaliseLeave(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLeave(f) }; }
     case 'dutyDay': { const f = normaliseDutyDay(r); return { record: { ...base, ...f } as AnyRecord, errors: f.date ? [] : ['Missing date.'] }; }
     case 'timesheetCheck': { const f = normaliseTimesheetCheck(r); return { record: { ...base, ...f } as AnyRecord, errors: f.memberId && f.due ? [] : ['Missing member or date.'] }; }
+    case 'goal': { const f = normaliseGoal(r); return { record: { ...base, ...f } as AnyRecord, errors: validateGoal(f) }; }
+    case 'skill': { const f = normaliseSkill(r); return { record: { ...base, ...f } as AnyRecord, errors: validateSkill(f) }; }
+    case 'skillAssessment': { const f = normaliseAssessment(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAssessment(f) }; }
+    case 'learningItem': { const f = normaliseLearningItem(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningItem(f) }; }
+    case 'learningLog': { const f = normaliseLearningLog(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningLog(f) }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };
   }

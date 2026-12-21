@@ -438,3 +438,40 @@ button.plain { background: none; border: 0; padding: 0; font: inherit; text-alig
 @media (max-width: 599px) { .ts-row .seg { width: 100%; display: flex; } .ts-row .seg button { flex: 1; } }
 .table.plain tbody tr { cursor: default; }
 .table.plain tbody tr:hover td { background: none; }
+
+/* M5: goals, skills, learning */
+.gbar { position: relative; }
+.gbar .exp { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text-2); opacity: .7; }
+.progress.ok > span { background: var(--ok); }
+.progress.warn > span { background: var(--warn); }
+.progress.risk > span { background: var(--risk); }
+.goal-row { display: grid; gap: 6px; padding: 12px 0; }
+.goal-row .top { display: flex; gap: 10px; align-items: flex-start; }
+.goal-row .top .grow { flex: 1; min-width: 0; }
+.goal-row .t { font-weight: 650; overflow-wrap: anywhere; }
+.goal-row .s { color: var(--text-2); font-size: var(--fs-sm); }
+.kr-edit { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.kr-edit .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.hints { margin: 0; padding-left: 18px; }
+.lvl { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; border-radius: 6px; padding: 3px 6px; font-weight: 650; font-size: var(--fs-xs); border: 0; font-family: inherit; color: var(--text); cursor: pointer; }
+.lvl.l0 { background: var(--surface-2); color: var(--text-3); }
+.lvl.l1 { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.lvl.l2 { background: color-mix(in srgb, var(--accent) 34%, var(--surface)); }
+.lvl.l3 { background: color-mix(in srgb, var(--accent) 62%, var(--surface)); color: #fff; }
+.lvl.l4 { background: var(--accent); color: #fff; }
+.lvl.none { background: transparent; color: var(--text-3); border: 1px dashed var(--border); }
+.lvl .tg { font-weight: 500; opacity: .8; margin-left: 2px; }
+.smatrix .who { min-width: 180px; max-width: 240px; font-weight: 600; }
+.smatrix tr.cat td { text-align: left; font-size: var(--fs-xs); color: var(--text-3); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
+.skill-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.skill-row .grow { flex: 1; min-width: 0; }
+.lvl-seg .seg button { min-width: 0; }
+.path-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; }
+.path-step .grow { flex: 1; min-width: 0; }
+.path-step .t { font-weight: 600; overflow-wrap: anywhere; }
+.path-step .s { color: var(--text-2); font-size: var(--fs-sm); }
+.path-step.done .t { text-decoration: line-through; color: var(--text-3); font-weight: 500; }
+.step-tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; color: #fff; padding: 0; }
+.step-tick.going { border-color: var(--accent); }
+.step-tick.done { background: var(--ok); border-color: var(--ok); }
+.step-tick svg { width: 16px; height: 16px; }

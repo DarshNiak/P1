@@ -1,6 +1,6 @@
 // App-wide constants. Everything tunable lives here or in Settings, never inside logic.
 export const APP_NAME = 'Team Compass';
-export const VERSION = '0.5.2';
+export const VERSION = '0.6.0';
 /** Version of the stored record format. Bump it together with a migration in src/core/model/migrate.ts. */
 export const SCHEMA_VERSION = 1;
 export const DB_NAME = 'team-compass';
@@ -25,6 +25,9 @@ export const DEFAULTS = {
   /** Timesheet nudge from this hour on a due day; also the time of the .ics reminders */
   timesheetHour: 15,
   timesheetDeadline: '6 pm',
+  /** M5: weekly learning hours per member, and for a member on bench */
+  learningHoursTarget: 4,
+  benchLearningHours: 10,
 };
 
 /** Member colours (initials avatars). Readable with white text in light and dark themes. */

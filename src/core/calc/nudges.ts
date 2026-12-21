@@ -8,6 +8,8 @@ import {
 } from './people';
 import { GAP_HOURS, OVERLOAD_PCT, rollOff, weekAlloc, weekLoad } from './alloc';
 import { COVERAGE_HORIZON_DAYS, NO_LEAVE_DAYS, REST_KINDS, coverageRange, coverageMin, periodPlan, planPeriods, redStretches, type CoverageCtx, type CoverageDay } from './leave';
+import { activeGoals, goalView, goalsOf } from './goals';
+import { stalled } from './learning';
 import { dueDates, dueLabel, dueSummary, lastDue, timesheetHour } from './timesheets';
 
 export type NudgePriority = 'now' | 'week' | 'fyi';
@@ -293,6 +295,52 @@ RULES.push(
       }
       return out;
     },
+  },
+);
+
+// ---------------- M5: goals and learning
+/** R19 waits this long after a member is added before asking for a goal. */
+export const GOAL_GRACE_DAYS = 14;
+
+RULES.push(
+  {
+    id: 'R08', label: 'Goal off track',
+    run: d => {
+      if (!d.growth) return [];
+      const ws = weekStartOf(d.today, d.settings.weekStart);
+      return d.members.flatMap(m => activeGoals(d.growth!.goals, m.id).flatMap(g => {
+        const v = goalView(g, d.growth!, d.today);
+        if (v.health !== 'off-track') return [];
+        const past = d.today > g.due;
+        return [{ key: `R08:${g.id}:${past ? g.due : ws}`, rule: 'R08', priority: past ? 'now' as const : 'week' as const,
+          title: `${name(m)}'s goal is off track: ${g.title}`,
+          why: past ? `Due ${formatDate(g.due, { year: false })} at ${v.progress}%. Close it as achieved or missed, or agree a new date.`
+            : `${v.progress}% done, ${v.expected}% of the time gone. Talk about it in the next 1:1; adjust the plan or the target.`,
+          memberIds: [m.id], actions: [{ label: 'Open goal', href: `#/goals/${g.id}` }, { label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }] }];
+      }));
+    },
+  },
+  {
+    id: 'R09', label: 'Learning stalled',
+    run: d => d.growth ? d.members.flatMap(m => {
+      const s = stalled(m.id, d.growth!.items, d.growth!.logs, d.today);
+      if (!s) return [];
+      return [{ key: `R09:${m.id}:${s.since ?? 'none'}`, rule: 'R09', priority: 'week' as const, title: `${name(m)}'s learning has stalled`,
+        why: `${s.since ? `No learning hours logged since ${formatDate(s.since, { year: false })}` : 'No learning hours logged yet'} with an item in progress. Ask what blocks it; protect learning time.`,
+        memberIds: [m.id], actions: [{ label: 'Learning', href: `#/learning/member/${m.id}` }, { label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }] }];
+    }) : [],
+  },
+  {
+    id: 'R19', label: 'No active goal',
+    run: d => d.growth ? d.members.flatMap(m => {
+      if (m.isMe || daysBetween((m.joinedTeamOn && m.joinedTeamOn > m.createdAt.slice(0, 10) ? m.joinedTeamOn : m.createdAt.slice(0, 10)), d.today) < GOAL_GRACE_DAYS) return [];
+      const mine = goalsOf(d.growth!.goals, m.id);
+      if (mine.some(g => g.status === 'active')) return [];
+      const draft = mine.find(g => g.status === 'draft');
+      return [{ key: `R19:${m.id}:${d.today.slice(0, 7)}`, rule: 'R19', priority: 'week' as const, title: `Agree a goal with ${name(m)}`,
+        why: draft ? `"${draft.title}" is still a draft: add a key result and activate it.` : 'No active goal. One measurable goal for the next 3 months gives every 1:1 a thread.',
+        memberIds: [m.id], actions: [draft ? { label: 'Open draft', href: `#/goals/${draft.id}` } : { label: 'Create goal', href: `#/goals/new/${m.id}` }] }];
+    }) : [],
   },
 );
 

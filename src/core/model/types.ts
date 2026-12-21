@@ -39,6 +39,11 @@ export interface Settings extends BaseRecord {
   timesheetHour?: number;
   /** Deadline text used in the reminder message, e.g. "6 pm" */
   timesheetDeadline?: string;
+  // M5
+  /** Weekly learning-hours target per member (LRN-06, default 4) */
+  learningHoursTarget?: number;
+  /** Weekly learning-hours target for a member on bench (default 10) */
+  benchLearningHours?: number;
 }
 
 export type Track = 'sap-experienced' | 'new-to-sap' | (string & {});
@@ -365,6 +370,125 @@ export interface TimesheetCheck extends BaseRecord {
   checkedAt: string;
 }
 
+// ---- M5: goals, skills, learning
+
+export type GoalCategory = 'project-readiness' | 'skill' | 'certification' | 'visibility' | 'delivery' | 'personal' | 'lead';
+export const GOAL_CATEGORY_LABELS: Record<GoalCategory, string> = {
+  'project-readiness': 'Project readiness', skill: 'Skill', certification: 'Certification', visibility: 'Visibility',
+  delivery: 'Delivery', personal: 'Personal', lead: 'Lead',
+};
+export type GoalStatus = 'draft' | 'active' | 'achieved' | 'missed' | 'dropped';
+export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = { draft: 'Draft', active: 'Active', achieved: 'Achieved', missed: 'Missed', dropped: 'Dropped' };
+export type KrUnit = '%' | 'hours' | 'count' | 'level' | 'bool';
+export const KR_UNIT_LABELS: Record<KrUnit, string> = { '%': '%', hours: 'hours', count: 'count', level: 'skill level (0–4)', bool: 'yes / no' };
+/** Computed key results (GOL-06): the value comes from the data instead of a check-in */
+export type AutoMetric = 'learning-hours' | 'skill-level' | 'cert-passed' | 'items-done' | 'wins';
+export const AUTO_METRIC_LABELS: Record<AutoMetric, string> = {
+  'learning-hours': 'Learning hours logged since the goal started', 'skill-level': 'Level in a skill (skills matrix)',
+  'cert-passed': 'A certification passed', 'items-done': 'Learning items done since the goal started', wins: 'Wins logged since the goal started',
+};
+
+export interface KeyResult {
+  id: string;
+  metric: string;
+  unit: KrUnit;
+  baseline: number;
+  target: number;
+  current: number;
+  direction: 'up' | 'down';
+  auto?: { metric: AutoMetric; skillId?: string; itemId?: string };
+}
+export interface CheckIn {
+  on: ISODate;
+  /** Key result id → value at this check-in */
+  values: Record<string, number>;
+  confidence?: Scale5;
+  note?: string;
+}
+
+export interface Goal extends BaseRecord {
+  type: 'goal';
+  memberId: string;
+  title: string;
+  why?: string;
+  category: GoalCategory;
+  start: ISODate;
+  due: ISODate;
+  status: GoalStatus;
+  keyResults: KeyResult[];
+  checkIns: CheckIn[];
+  skillIds: string[];
+  /** When it was closed (achieved / missed / dropped) */
+  closedOn?: ISODate;
+}
+
+export interface Skill extends BaseRecord {
+  type: 'skill';
+  name: string;
+  category: string;
+  description?: string;
+  /** Where it came from: 'pack:sap' for the starter pack */
+  pack?: string;
+}
+
+export type SkillLevel = 0 | 1 | 2 | 3 | 4;
+export const SKILL_LEVEL_LABELS = ['None', 'Aware', 'Guided', 'Independent', 'Expert'] as const;
+export const SKILL_LEVEL_HINTS = ['Not started', 'Knows the concepts', 'Can do it with help', 'Delivers alone on a project', 'Can teach and review'] as const;
+export type AssessSource = 'self' | 'lead' | 'evidence';
+export const ASSESS_SOURCE_LABELS: Record<AssessSource, string> = { self: 'Self', lead: 'Lead', evidence: 'Evidence' };
+
+/** A member's level in one skill (SKL-03): one record per member and skill, id "sk-<memberId>-<skillId>", with its history. */
+export interface SkillAssessment extends BaseRecord {
+  type: 'skillAssessment';
+  memberId: string;
+  skillId: string;
+  level: SkillLevel;
+  target?: SkillLevel;
+  targetBy?: ISODate;
+  assessedOn: ISODate;
+  source: AssessSource;
+  history: { on: ISODate; level: SkillLevel; source: AssessSource }[];
+}
+
+export type LearningKind = 'course' | 'certification' | 'hands-on' | 'reading' | 'session-given' | 'session-attended' | 'mentoring';
+export const LEARNING_KIND_LABELS: Record<LearningKind, string> = {
+  course: 'Course', certification: 'Certification', 'hands-on': 'Hands-on project', reading: 'Reading',
+  'session-given': 'Session given', 'session-attended': 'Session attended', mentoring: 'Mentoring',
+};
+export type LearningStatus = 'planned' | 'in-progress' | 'done' | 'dropped';
+export const LEARNING_STATUS_LABELS: Record<LearningStatus, string> = { planned: 'Planned', 'in-progress': 'In progress', done: 'Done', dropped: 'Dropped' };
+
+export interface LearningItem extends BaseRecord {
+  type: 'learningItem';
+  memberId: string;
+  title: string;
+  kind: LearningKind;
+  provider?: string;
+  url?: string;
+  skillIds: string[];
+  goalId?: string;
+  /** Name of the learning path it belongs to (LRN-05); items of a path are ordered by `order` */
+  path?: string;
+  order?: number;
+  plannedHours?: number;
+  status: LearningStatus;
+  start?: ISODate;
+  due?: ISODate;
+  doneOn?: ISODate;
+  evidenceUrl?: string;
+  cert?: { examDate?: ISODate; result?: 'pass' | 'fail'; resultOn?: ISODate; credentialUrl?: string };
+  note?: string;
+}
+
+export interface LearningLog extends BaseRecord {
+  type: 'learningLog';
+  memberId: string;
+  on: ISODate;
+  hours: number;
+  itemId?: string;
+  note?: string;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -384,6 +508,11 @@ export interface RecordMap {
   leave: Leave;
   dutyDay: DutyDay;
   timesheetCheck: TimesheetCheck;
+  goal: Goal;
+  skill: Skill;
+  skillAssessment: SkillAssessment;
+  learningItem: LearningItem;
+  learningLog: LearningLog;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

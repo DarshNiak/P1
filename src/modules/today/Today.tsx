@@ -36,6 +36,8 @@ export function SetupChecklist() {
     { done: stakeholders().some(s => s.relation === 'manager'), label: 'Add your manager', href: '#/stakeholders' },
     { done: !!lastExportAt.value, label: 'Make your first backup', href: '#/settings' },
     { done: app.repo.list('importBatch').length > 0 || app.repo.list('allocation').length > 0, label: 'Enter or import your team\'s allocation', href: '#/allocation' },
+    { done: app.repo.list('goal').some(g => g.status === 'active'), label: 'Agree a measurable goal with each person', href: '#/goals' },
+    { done: app.repo.list('learningItem').length > 0, label: 'Plan a learning path', href: '#/learning' },
   ];
   const done = items.filter(i => i.done).length;
   if (done === items.length) return null;

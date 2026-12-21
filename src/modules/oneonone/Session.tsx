@@ -5,7 +5,7 @@ import { addDays, daysBetween, formatDate, todayISO } from '../../core/dates';
 import { followUpMessage, oneOnOneSummary } from '../../core/calc/lead';
 import { doneOneOnOnes, isOpen, lastPulse, lastWinDate, pointsOfMember, promptTopics, sortPoints, winsOf } from '../../core/calc/people';
 import { PULSE_FACES, QUESTIONS, TOPIC_LABELS } from '../../core/content/coach';
-import type { Member, Note, OneOnOne, OpenPoint, PersonalItem, Pulse, Scale5 } from '../../core/model/types';
+import type { Goal, Member, Note, OneOnOne, OpenPoint, PersonalItem, Pulse, Scale5 } from '../../core/model/types';
 import { copyText } from '../../app/clipboard';
 import { allNotes, allOneOnOnes, allPoints, allWins } from '../../app/data';
 import { isFull } from '../../app/prefs';
@@ -24,6 +24,10 @@ import { ownerName, togglePoint } from '../points/Points';
 import { WinForm, sayThanks } from '../wins/WinForm';
 import { workloadFromPulse } from '../allocation/workload';
 import { fieldsOf } from '../../core/import/smartsheet';
+import { activeGoals, goalView } from '../../core/calc/goals';
+import { growthCtx } from '../../app/data';
+import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
+import { LogForm } from '../learning/forms';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -64,7 +68,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
   const today = todayISO();
   const [notes, setNotes] = useState(o.notes);
   const saved = useRef(o.notes);
-  const [sheet, setSheet] = useState<null | 'point' | 'win' | 'note' | 'finish' | { point: OpenPoint }>(null);
+  const [sheet, setSheet] = useState<null | 'point' | 'win' | 'note' | 'finish' | 'learning' | { point: OpenPoint } | { goal: Goal }>(null);
   const [qi, setQi] = useState(0);
   const latest = useRef(o);
   latest.current = o;
@@ -93,6 +97,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
   const questions = topics.flatMap(t => QUESTIONS[t].map(q => ({ t, q })));
   const prompt = questions[qi % questions.length];
   const ask = askAbout(m);
+  const goals = activeGoals(app.repo.list('goal'), m.id);
 
   const setPulse = (k: keyof Pulse, v: number | undefined) => patch(o, { pulse: { ...o.pulse, [k]: v as Scale5 | undefined } });
   const addCreated = (id: string) => { const cur = app.repo.find('oneOnOne', o.id); if (cur) void patch(cur, { createdIds: [...cur.createdIds, id] }); };
@@ -174,14 +179,18 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
               <button class="btn sm" onClick={() => setSheet('point')}><Icon name="plus" />Point</button>
               <button class="btn sm" onClick={() => setSheet('win')}><Icon name="plus" />Win</button>
               <button class="btn sm" onClick={() => setSheet('note')}><Icon name="plus" />Note</button>
+              {goals.length > 0
+                ? goals.map(g => <button key={g.id} class="btn sm" onClick={() => setSheet({ goal: g })} aria-label={`Goal update: ${g.title}`}><Icon name="flag" />{goals.length === 1 ? 'Goal update' : g.title.slice(0, 24)}</button>)
+                : <a class="btn sm" href={`#/goals/new/${m.id}`}><Icon name="flag" />Set a goal</a>}
+              <button class="btn sm" onClick={() => setSheet('learning')}><Icon name="plus" />Learning hours</button>
             </div>
             {created.length > 0 && (
               <ul class="list">
                 {created.map(r => (
                   <li key={r.id} class="item">
-                    <Icon name={r.type === 'win' ? 'star' : r.type === 'openPoint' ? 'target' : 'note'} />
-                    <div class="grow"><div class="t">{r.type === 'note' ? r.text : 'title' in r ? r.title : ''}</div>
-                      <div class="s">{r.type === 'win' ? 'win' : r.type === 'openPoint' ? `point · ${ownerName(r)}${r.due ? ` · due ${formatDate(r.due, { year: false })}` : ''}` : 'note'}</div></div>
+                    <Icon name={r.type === 'win' ? 'star' : r.type === 'openPoint' ? 'target' : r.type === 'learningLog' ? 'cap' : 'note'} />
+                    <div class="grow"><div class="t">{r.type === 'note' ? r.text : r.type === 'learningLog' ? `${r.hours} h learning` : 'title' in r ? r.title : ''}</div>
+                      <div class="s">{r.type === 'win' ? 'win' : r.type === 'openPoint' ? `point · ${ownerName(r)}${r.due ? ` · due ${formatDate(r.due, { year: false })}` : ''}` : r.type === 'learningLog' ? formatDate(r.on, { year: false }) : 'note'}</div></div>
                   </li>
                 ))}
               </ul>
@@ -202,6 +211,8 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
       {sheet === 'win' && <WinForm memberIds={[m.id]} onClose={() => setSheet(null)} onSaved={w => addCreated(w.id)} />}
       {sheet === 'note' && <NoteForm memberIds={[m.id]} forOneOnOne={false} onClose={() => setSheet(null)} onSaved={n => addCreated(n.id)} />}
       {sheet && typeof sheet === 'object' && 'point' in sheet && <PointForm point={sheet.point} onClose={() => setSheet(null)} />}
+      {sheet && typeof sheet === 'object' && 'goal' in sheet && <CheckInSheet goal={sheet.goal} onClose={() => setSheet(null)} />}
+      {sheet === 'learning' && <LogForm memberId={m.id} onClose={() => setSheet(null)} onSaved={l => addCreated(l.id)} />}
       {sheet === 'finish' && <Finish o={app.repo.find('oneOnOne', o.id) ?? o} m={m} onClose={() => setSheet(null)} />}
     </div>
   );
@@ -210,8 +221,17 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
 function Context({ m, o }: { m: Member; o: OneOnOne }) {
   const past = doneOneOnOnes(allOneOnOnes(), m.id).filter(x => x.id !== o.id).slice(0, 3);
   const wins = winsOf(allWins(), m.id).slice(0, 5);
+  const ctx = growthCtx();
+  const goals = activeGoals(ctx.goals, m.id).map(g => ({ g, v: goalView(g, ctx, todayISO()) }));
   return (
     <div class="stack">
+      {goals.length > 0 && (
+        <Card title="Goals">
+          <ul class="list">{goals.map(({ g, v }) => (
+            <li key={g.id} class="goal-row"><div class="top"><div class="grow"><a class="t" href={`#/goals/${g.id}`}>{g.title}</a><div class="s">{v.progress}% · expected {v.expected}%</div></div><HealthChip h={v.health} /></div><GoalBar v={v} h={v.health} /></li>
+          ))}</ul>
+        </Card>
+      )}
       <Card title="Last 1:1s">
         {past.length === 0 ? <p class="muted small">This is the first one.</p> : (
           <ul class="list">{past.map(p => (

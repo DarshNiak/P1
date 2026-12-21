@@ -4,6 +4,9 @@ import { allocationModule } from './allocation';
 import { captureModule } from './capture';
 import { holidaysModule } from './holidays';
 import { leadModule } from './lead';
+import { goalsModule } from './goals';
+import { learningModule } from './learning';
+import { skillsModule } from './skills';
 import { leaveModule } from './leave';
 import { timesheetsModule } from './timesheets';
 import { oneOnOneModule } from './oneonone';
@@ -20,6 +23,9 @@ export const MODULES: ModuleManifest[] = [
   membersModule,
   oneOnOneModule,
   leadModule,
+  goalsModule,
+  learningModule,
+  skillsModule,
   allocationModule,
   leaveModule,
   timesheetsModule,

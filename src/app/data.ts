@@ -1,6 +1,7 @@
 // Selectors for the M1 records and the TeamData snapshot the rules and Lead Coach work on.
 import { todayISO } from '../core/dates';
 import type { AllocCtx } from '../core/calc/alloc';
+import type { GrowthCtx } from '../core/calc/goals';
 import type { CoverageCtx } from '../core/calc/leave';
 import type { TeamData } from '../core/calc/people';
 import type { Member, Note, OneOnOne, OpenPoint, Win } from '../core/model/types';
@@ -35,6 +36,15 @@ export function coverageTeam(): Member[] {
 export const importBatches = () => app.repo.list('importBatch').slice().sort((a, b) => b.at.localeCompare(a.at));
 export const projectName = (id: string) => app.repo.find('project', id)?.name ?? 'Unknown project';
 
+/** Goals, skills and learning, for the M5 calculations. */
+export function growthCtx(): GrowthCtx {
+  return {
+    goals: app.repo.list('goal'), assessments: app.repo.list('skillAssessment'),
+    items: app.repo.list('learningItem'), logs: app.repo.list('learningLog'), wins: app.repo.list('win'),
+  };
+}
+export const allSkills = () => app.repo.list('skill').slice().sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+
 export function teamData(now = new Date()): TeamData {
   const s = settings();
   const meMember = me();
@@ -58,5 +68,6 @@ export function teamData(now = new Date()): TeamData {
     batches: importBatches(),
     dutyDays: app.repo.list('dutyDay'),
     timesheetChecks: app.repo.list('timesheetCheck'),
+    growth: growthCtx(),
   };
 }
