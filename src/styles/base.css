@@ -20,7 +20,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Shell */
 .side { display: none; }
-.main { min-height: 100dvh; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px); }
+.main { min-height: 100dvh; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 88px); }
+html { scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 88px); scroll-padding-top: 64px; }
+@media (min-width: 900px) { html { scroll-padding-bottom: 24px; } }
 .topbar {
   position: sticky; top: 0; z-index: 20; height: calc(var(--top-h) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 12px 0 16px; display: flex; align-items: center; gap: 8px;
@@ -375,3 +377,37 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 3px; padding
 /* keep toasts above the 1:1 finish bar so they never cover Finish */
 body:has(.finish-bar) .toasts { bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
 @media (min-width: 900px) { body:has(.finish-bar) .toasts { bottom: 84px; } }
+
+/* ---- M3: allocation grid */
+.grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.agrid { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); width: max-content; min-width: 100%; }
+.agrid th, .agrid td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.agrid th { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; }
+.agrid th.now, .agrid td.now { background: var(--accent-soft); }
+.agrid .who { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; padding: 6px 10px; min-width: 120px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.agrid .who a { color: var(--text); font-weight: 600; text-decoration: none; }
+.agrid tfoot td { color: var(--text-2); font-size: var(--fs-xs); border-bottom: 0; }
+.cell { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 32px; padding: 0 4px; border-radius: 8px; border: 0; font: inherit; font-weight: 600; cursor: pointer; position: relative; }
+.cell.bench { background: var(--bench-soft); color: var(--bench); }
+.cell.partial { background: var(--info-soft); color: var(--info); }
+.cell.full { background: var(--ok-soft); color: var(--ok); }
+.cell.over { background: var(--risk-soft); color: var(--risk); }
+.cell.none { background: transparent; color: var(--text-3); font-weight: 400; }
+.cell.plan { background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, currentColor 18%, transparent) 5px 7px); }
+.cell sup { font-size: 9px; margin-left: 1px; color: var(--warn); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: var(--fs-xs); color: var(--text-2); align-items: center; }
+.legend .cell { min-width: 28px; height: 18px; cursor: default; font-size: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 20px; }
+.stats .n { font-size: 26px; font-weight: 750; line-height: 1.1; }
+.stats .l { font-size: var(--fs-xs); color: var(--text-2); }
+.bars { display: flex; gap: 6px; align-items: flex-end; height: 72px; }
+.bars .wk { flex: 1; display: flex; gap: 2px; align-items: flex-end; height: 100%; position: relative; }
+.bars .b { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+.bars .b.a { background: var(--info); opacity: .45; }
+.bars .b.x { background: var(--accent); }
+.bars .b.x.hot { background: var(--risk); }
+.bars-l { display: flex; gap: 6px; font-size: 10px; color: var(--text-3); }
+.bars-l span { flex: 1; text-align: center; }
+.diff-add { color: var(--ok); }
+.diff-del { color: var(--risk); }
+.preview-table td, .preview-table th { padding: 4px 8px; font-size: var(--fs-xs); white-space: nowrap; }

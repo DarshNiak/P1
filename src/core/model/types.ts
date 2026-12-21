@@ -214,6 +214,104 @@ export interface NudgeState extends BaseRecord {
   reason?: string;
 }
 
+// ---- M3: projects, allocation (Smartsheet), import batches, workload
+
+export type ProjectKind = 'billable' | 'internal' | 'presales' | 'bench';
+export const PROJECT_KIND_LABELS: Record<ProjectKind, string> = { billable: 'Billable', internal: 'Internal', presales: 'Pre-sales', bench: 'Bench activity' };
+
+export interface Project extends BaseRecord {
+  type: 'project';
+  name: string;
+  code?: string;
+  client?: string;
+  kind: ProjectKind;
+  start?: ISODate;
+  end?: ISODate;
+  status: 'active' | 'closed';
+  /** Other spellings seen in imports */
+  aliases: string[];
+}
+
+export type AllocationLayer = 'smartsheet' | 'manual' | 'plan';
+export const LAYER_LABELS: Record<AllocationLayer, string> = { smartsheet: 'Smartsheet', manual: 'Manual', plan: 'My plan' };
+
+/**
+ * Someone on a project for a date range (inclusive), at a % of their time or hours per week.
+ * (PRD §10 stores one record per week or month; a range is the same information in far fewer records:
+ * a weekly or monthly import becomes ranges by joining equal neighbouring periods.)
+ */
+export interface Allocation extends BaseRecord {
+  type: 'allocation';
+  memberId: string;
+  projectId: string;
+  start: ISODate;
+  end: ISODate;
+  percent?: number;
+  hoursPerWeek?: number;
+  layer: AllocationLayer;
+  confidence: 'confirmed' | 'tentative';
+  batchId?: string;
+  role?: string;
+  note?: string;
+}
+
+export interface ImportBatch extends BaseRecord {
+  type: 'importBatch';
+  connector: string;
+  fileName?: string;
+  /** When it was imported (ISO time) */
+  at: string;
+  rows: number;
+  /** The dates the file covers */
+  window: { from: ISODate; to: ISODate };
+  memberIds: string[];
+  diff: { added: number; changed: number; removed: number; unchanged: number };
+  /** For undo: allocations this batch created, and the ones it replaced (their fields, to bring back) */
+  createdIds: string[];
+  replaced: { id: string; fields: Record<string, unknown> }[];
+  projectIds: string[];
+  undoneAt?: string;
+}
+
+export interface Workload extends BaseRecord {
+  type: 'workload';
+  /** One per member and week: id is "workload-<memberId>-<weekStart>" */
+  memberId: string;
+  weekStart: ISODate;
+  actualHours?: number;
+  overtimeHours?: number;
+  load?: Scale5;
+  stress?: Scale5;
+  source: 'oneOnOne' | 'timesheet' | 'manual';
+  note?: string;
+}
+
+export interface ImportMapping {
+  layout: 'range' | 'weeks';
+  member: string;
+  project: string;
+  start?: string;
+  end?: string;
+  percent?: string;
+  hours?: string;
+  client?: string;
+  code?: string;
+  status?: string;
+  role?: string;
+  /** Wide layout: what the numbers under the date columns are */
+  weekValue?: 'percent' | 'hours';
+  dateOrder: 'DMY' | 'MDY';
+}
+
+/** Saved settings of a connector (the Smartsheet column mapping): id "connector-<connector>". */
+export interface ConnectorConfig extends BaseRecord {
+  type: 'connectorConfig';
+  connector: string;
+  mapping?: ImportMapping;
+  /** Names in the file that are not in the team (other teams' people) */
+  ignoredNames: string[];
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -225,6 +323,11 @@ export interface RecordMap {
   note: Note;
   leadReflection: LeadReflection;
   nudgeState: NudgeState;
+  project: Project;
+  allocation: Allocation;
+  importBatch: ImportBatch;
+  workload: Workload;
+  connectorConfig: ConnectorConfig;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

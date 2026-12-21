@@ -22,6 +22,8 @@ import { NoteForm } from '../capture/NoteForm';
 import { PointForm } from '../points/PointForm';
 import { ownerName, togglePoint } from '../points/Points';
 import { WinForm, sayThanks } from '../wins/WinForm';
+import { workloadFromPulse } from '../allocation/workload';
+import { fieldsOf } from '../../core/import/smartsheet';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -162,7 +164,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
               <Scale label="Mood" value={o.pulse.mood} set={v => setPulse('mood', v)} labels={PULSE_FACES} />
               <Scale label="Workload" value={o.pulse.workload} set={v => setPulse('workload', v)} hint={['light', 'too much']} />
               <Scale label="Stress" value={o.pulse.stress} set={v => setPulse('stress', v)} hint={['calm', 'very high']} />
-              {isFull() && <NumberField label="Hours actually worked last week (optional)" value={o.pulse.actualHours} set={v => patch(o, { pulse: { ...o.pulse, actualHours: v } })} min={0} max={120} />}
+              <NumberField label="Hours worked last week (optional)" value={o.pulse.actualHours} set={v => patch(o, { pulse: { ...o.pulse, actualHours: v } })} min={0} max={120} />
             </div>
           </Card>
 
@@ -239,7 +241,10 @@ function Finish({ o, m, onClose }: { o: OneOnOne; m: Member; onClose: () => void
 
   const done = async () => {
     setBusy(true);
-    const res = await run('1:1 done', () => app.cmd.update('oneOnOne', o.id, { status: 'done', nextDate: next, summary, minutes }, '1:1 done'));
+    const res = await run('1:1 done', () => app.cmd.apply('1:1 done', [
+      { id: o.id, type: 'oneOnOne', next: { ...fieldsOf(o), status: 'done', nextDate: next, summary, minutes } },
+      ...workloadFromPulse(o),
+    ]));
     setBusy(false);
     if (res.ok) { onClose(); go(`/member/${m.id}`); }
   };

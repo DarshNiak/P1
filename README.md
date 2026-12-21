@@ -25,7 +25,14 @@ and a follow-up message to copy), wins (thank-them / team shout-out text, Friday
 PC), search (`/`), member profile with 1:1 history, wins, points and notes, **Today** with nudges (snooze or
 dismiss, shared across devices) and what is coming up, and **Lead**: weekly habits score, mindset card of the
 week, 5-minute weekly reflection, playbook cards and a manager 1:1 prep pack to copy.
-Next: M3 (allocation & workload with the Smartsheet import).
+
+**M3 (allocation & workload) built, v0.4.0.** Import your Smartsheet allocation as `.xlsx`, `.csv` or pasted cells
+(columns guessed and remembered, names matched or mapped once, a preview of what changes, undo from Import history);
+an allocation grid by week with bench, partial, full and over bands, this week's utilization, bench and roll-offs;
+per member: weeks, allocations, *my plan* (hatched, never counted, one tap to ask your manager) and allocated vs
+worked hours, which the 1:1 pulse fills in; projects; nudges for overload, roll-offs, bench, a stale import and a
+gap between allocated and worked hours. Allocations are date ranges, so an import only replaces the period the file covers.
+Next: M4 (leave, coverage and timesheets).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

@@ -6,6 +6,7 @@ import {
   MANAGER_FOLLOW_UP_DAYS, NO_WIN_DAYS, ONE_ON_ONE_GRACE, daysWithoutUpdate, isManagerPoint, isOpen, isPromise, lastWinDate,
   managerIds, oneOnOneTiming, weekStartOf, winsBetween, type TeamData,
 } from './people';
+import { GAP_HOURS, OVERLOAD_PCT, rollOff, weekAlloc, weekLoad } from './alloc';
 
 export type NudgePriority = 'now' | 'week' | 'fyi';
 export interface NudgeAction { label: string; href: string }
@@ -118,6 +119,88 @@ export const RULES: { id: string; label: string; run: (d: TeamData) => Nudge[] }
     }),
   },
 ];
+
+// ---------------- M3: allocation and workload rules
+function lastWeeks(d: TeamData, n: number): ISODate[] {
+  const ws = weekStartOf(d.today, d.settings.weekStart);
+  return Array.from({ length: n }, (_, i) => addDays(ws, -7 * (n - 1 - i)));
+}
+/** Overloaded in two consecutive weeks of the last three (load ≥ 110% or stress ≥ 4), R04. */
+export function overloaded(m: Member, d: TeamData): { ws: ISODate; why: string } | null {
+  if (!d.alloc) return null;
+  const weeks = lastWeeks(d, 3).map(ws => weekLoad(m, ws, d.alloc!));
+  for (let i = weeks.length - 1; i > 0; i--) {
+    const [a, b] = [weeks[i - 1], weeks[i]];
+    if ((a.load ?? 0) >= OVERLOAD_PCT && (b.load ?? 0) >= OVERLOAD_PCT) return { ws: b.ws, why: `Load ${a.load}% and ${b.load}% in two weeks in a row.` };
+    if ((a.stress ?? 0) >= 4 && (b.stress ?? 0) >= 4) return { ws: b.ws, why: `Stress ${a.stress} and ${b.stress} of 5 in two weeks in a row.` };
+  }
+  return null;
+}
+
+RULES.push(
+  {
+    id: 'R04', label: 'Overloaded',
+    run: d => d.members.flatMap(m => {
+      const o = overloaded(m, d);
+      return o ? [{ key: `R04:${m.id}:${o.ws}`, rule: 'R04', priority: 'now' as const, title: `Talk about workload with ${name(m)}`,
+        why: `${o.why} Suggest rest, take something off their plate or rebalance.`, memberIds: [m.id],
+        actions: [{ label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }, { label: 'Allocation', href: `#/allocation/member/${m.id}` }], playbook: 'overloaded' }] : [];
+    }),
+  },
+  {
+    id: 'R12', label: 'Roll-off coming',
+    run: d => d.alloc ? d.members.flatMap(m => {
+      const r = rollOff(m, d.today, d.alloc!);
+      if (!r) return [];
+      return [{ key: `R12:${m.id}:${r.allocation.end}`, rule: 'R12', priority: daysBetween(d.today, r.allocation.end) <= 14 ? 'now' as const : 'week' as const,
+        title: `Plan the next project for ${name(m)}`,
+        why: `${r.project?.name ?? 'Their project'} ends ${formatDate(r.allocation.end, { year: false })} and nothing is confirmed after.`, memberIds: [m.id],
+        actions: [{ label: 'Plan it', href: `#/allocation/member/${m.id}` }], playbook: 'manager-visibility' }];
+    }) : [],
+  },
+  {
+    id: 'R18', label: 'Smartsheet import is old',
+    run: d => {
+      const last = (d.batches ?? []).filter(b => !b.undoneAt).map(b => b.at.slice(0, 10)).sort().at(-1);
+      if (!last || daysBetween(last, d.today) <= 7) return [];
+      return [{ key: `R18:${last}`, rule: 'R18', priority: 'week', title: 'Import the latest Smartsheet allocation',
+        why: `Last import ${daysBetween(last, d.today)} days ago.`, memberIds: [], actions: [{ label: 'Import', href: '#/allocation/import' }] }];
+    },
+  },
+  {
+    id: 'R20', label: 'Hidden work',
+    run: d => d.alloc ? d.members.flatMap(m => {
+      const [a, b] = lastWeeks(d, 3).slice(0, 2).map(ws => weekLoad(m, ws, d.alloc!));
+      if (!((a.gap ?? 0) >= GAP_HOURS && (b.gap ?? 0) >= GAP_HOURS)) return [];
+      return [{ key: `R20:${m.id}:${b.ws}`, rule: 'R20', priority: 'week' as const, title: `Get ${name(m)}'s extra effort allocated or recognised`,
+        why: `Worked ${a.gap} h and ${b.gap} h more than allocated in the last two weeks.`, memberIds: [m.id],
+        actions: [{ label: 'Allocation', href: `#/allocation/member/${m.id}` }] }];
+    }) : [],
+  },
+  {
+    id: 'R21', label: 'Rebalance',
+    run: d => {
+      if (!d.alloc) return [];
+      const ws = weekStartOf(d.today, d.settings.weekStart);
+      const over = d.members.filter(m => overloaded(m, d));
+      const free = d.members.filter(m => !over.includes(m) && weekAlloc(m, ws, d.alloc!).confirmed < 50);
+      if (!over.length || !free.length) return [];
+      return over.map(m => ({ key: `R21:${m.id}:${ws}`, rule: 'R21', priority: 'week' as const, title: `Could someone help ${name(m)}?`,
+        why: `${free.map(name).join(', ')} ${free.length === 1 ? 'is' : 'are'} under 50% allocated this week. Pairing or a handover helps both (raise it with the PM).`,
+        memberIds: [m.id, ...free.map(f => f.id)], actions: [{ label: 'Allocation', href: '#/allocation' }], playbook: 'delegating' }));
+    },
+  },
+  {
+    id: 'R23', label: 'Allocated but idle',
+    run: d => d.alloc ? d.members.flatMap(m => {
+      const w = lastWeeks(d, 2).map(ws => weekLoad(m, ws, d.alloc!)).filter(x => x.gap !== undefined).at(-1);
+      if (!w || w.allocatedHours <= 0 || (w.gap ?? 0) > -GAP_HOURS) return [];
+      return [{ key: `R23:${m.id}:${w.ws}`, rule: 'R23', priority: 'week' as const, title: `Check ${name(m)} has enough tasks`,
+        why: `Worked ${w.actualHours} h of ${w.allocatedHours} h allocated in the week of ${formatDate(w.ws, { year: false })}.`, memberIds: [m.id],
+        actions: [{ label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }] }];
+    }) : [],
+  },
+);
 
 const ORDER: Record<NudgePriority, number> = { now: 0, week: 1, fyi: 2 };
 

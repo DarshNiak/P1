@@ -1,0 +1,171 @@
+// Forms: project, allocation (manual or my plan), workload.
+import { useState } from 'preact/hooks';
+import { addDays, todayISO } from '../../core/dates';
+import { ulid } from '../../core/ids';
+import { weekStartOf } from '../../core/calc/people';
+import { workloadId } from '../../core/calc/alloc';
+import { PROJECT_KIND_LABELS, type Allocation, type AllocationLayer, type Project, type ProjectKind, type Scale5, type Workload } from '../../core/model/types';
+import { app, members, run, settings } from '../../app/state';
+import { confirmDialog } from '../../ui/dialog';
+import { Area, DateField, Errors, NumberField, Seg, Select, Text, joinList, splitList, useForm } from '../../ui/form';
+import { Scale } from '../../ui/pickers';
+import { Sheet } from '../../ui/Sheet';
+
+const kindOptions = (Object.keys(PROJECT_KIND_LABELS) as ProjectKind[]).map(k => ({ value: k, label: PROJECT_KIND_LABELS[k] }));
+
+export function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose: () => void; onSaved?: (p: Project) => void }) {
+  const [f, set] = useForm({
+    name: project?.name ?? '', code: project?.code ?? '', client: project?.client ?? '', kind: (project?.kind ?? 'billable') as ProjectKind,
+    start: project?.start, end: project?.end, status: project?.status ?? 'active', aliases: joinList(project?.aliases),
+  });
+  const [problems, setProblems] = useState<string[]>([]);
+  const save = async (e?: Event) => {
+    e?.preventDefault();
+    const fields = { ...f, aliases: splitList(f.aliases) };
+    const label = project ? `Saved ${f.name}` : `Added ${f.name}`;
+    const res = project ? await run(label, () => app.cmd.update('project', project.id, fields, label)) : await run(label, () => app.cmd.create('project', fields, label));
+    if (res.ok) { onSaved?.(res.value); onClose(); } else setProblems(res.problems);
+  };
+  const used = project ? app.repo.list('allocation').filter(a => a.projectId === project.id).length : 0;
+  const remove = async () => {
+    if (!project || !await confirmDialog({ title: `Delete ${project.name}?`, confirm: 'Delete', danger: true, body: <p>{used ? `It is used by ${used} allocation${used === 1 ? '' : 's'}; they are deleted too.` : 'You can undo right after.'}</p> })) return;
+    const changes = [
+      ...app.repo.list('allocation').filter(a => a.projectId === project.id).map(a => ({ id: a.id, type: 'allocation' as const, next: 'delete' as const })),
+      { id: project.id, type: 'project' as const, next: 'delete' as const },
+    ];
+    await run(`Deleted ${project.name}`, () => app.cmd.apply(`Deleted ${project.name}`, changes));
+    onClose();
+  };
+  return (
+    <Sheet title={project ? 'Project' : 'New project'} onClose={onClose}
+      footer={<>{project && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="project-form" class="btn primary">Save</button></>}>
+      <form id="project-form" class="form" onSubmit={save}>
+        <Errors list={problems} />
+        <Text label="Name" value={f.name} set={v => set('name', v)} maxLength={120} autoFocus />
+        <div class="row2">
+          <Select label="Kind" value={f.kind} set={v => set('kind', v as ProjectKind)} options={kindOptions} />
+          <Text label="Client (optional)" value={f.client} set={v => set('client', v)} maxLength={80} />
+        </div>
+        <div class="row2">
+          <Text label="Code (optional)" value={f.code} set={v => set('code', v)} maxLength={40} />
+          <Select label="Status" value={f.status} set={v => set('status', v as 'active' | 'closed')} options={[{ value: 'active', label: 'Active' }, { value: 'closed', label: 'Closed' }]} />
+        </div>
+        <div class="row2">
+          <DateField label="Start (optional)" value={f.start} set={v => set('start', v)} />
+          <DateField label="End (optional)" value={f.end} set={v => set('end', v)} />
+        </div>
+        <Text label="Other spellings (comma-separated)" hint="How it is written in Smartsheet, if different" value={f.aliases} set={v => set('aliases', v)} maxLength={400} />
+      </form>
+    </Sheet>
+  );
+}
+
+export function AllocationForm({ allocation, memberId, layer, onClose }: { allocation?: Allocation; memberId?: string; layer?: AllocationLayer; onClose: () => void }) {
+  const projects = app.repo.list('project').filter(p => p.status === 'active' || p.id === allocation?.projectId).sort((a, b) => a.name.localeCompare(b.name));
+  const today = todayISO();
+  const [f, set] = useForm({
+    memberId: allocation?.memberId ?? memberId ?? '',
+    projectId: allocation?.projectId ?? projects[0]?.id ?? '',
+    newProject: '',
+    start: allocation?.start ?? weekStartOf(today, settings().weekStart),
+    end: allocation?.end ?? addDays(today, 90),
+    unit: allocation?.hoursPerWeek !== undefined && allocation.percent === undefined ? 'hours' : 'percent',
+    value: allocation ? (allocation.percent ?? allocation.hoursPerWeek) : 100,
+    layer: allocation?.layer ?? layer ?? 'manual',
+    confidence: allocation?.confidence ?? 'confirmed',
+    role: allocation?.role ?? '',
+    note: allocation?.note ?? '',
+  });
+  const [problems, setProblems] = useState<string[]>([]);
+  const fromSmartsheet = allocation?.layer === 'smartsheet';
+  const save = async (e?: Event) => {
+    e?.preventDefault();
+    const label = allocation ? 'Saved allocation' : f.layer === 'plan' ? 'Added to my plan' : 'Added allocation';
+    const res = await run(label, async () => {
+      let projectId = f.projectId;
+      const changes = [];
+      if (projectId === '__new') {
+        if (!f.newProject.trim()) throw new Error('Name the new project.');
+        projectId = ulid();
+        changes.push({ id: projectId, type: 'project' as const, next: { name: f.newProject, kind: f.layer === 'plan' ? 'presales' : 'billable', status: 'active', aliases: [] } });
+      }
+      const fields = {
+        memberId: f.memberId, projectId, start: f.start, end: f.end, layer: f.layer, confidence: f.confidence, role: f.role, note: f.note,
+        percent: f.unit === 'percent' ? f.value : undefined, hoursPerWeek: f.unit === 'hours' ? f.value : undefined,
+        batchId: allocation?.batchId,
+      };
+      const id = allocation?.id ?? ulid();
+      changes.push({ id, type: 'allocation' as const, next: fields });
+      return app.cmd.apply(label, changes);
+    });
+    if (res.ok) onClose(); else setProblems(res.problems);
+  };
+  const remove = async () => {
+    if (!allocation) return;
+    await run('Deleted allocation', () => app.cmd.remove('allocation', allocation.id, 'Deleted allocation'));
+    onClose();
+  };
+  return (
+    <Sheet title={allocation ? 'Allocation' : f.layer === 'plan' ? 'Add to my plan' : 'Add allocation'} onClose={onClose}
+      footer={<>{allocation && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="alloc-form" class="btn primary">Save</button></>}>
+      <form id="alloc-form" class="form" onSubmit={save}>
+        <Errors list={problems} />
+        {fromSmartsheet && <p class="notice warn small" style={{ margin: 0 }}>From a Smartsheet import: the next import replaces changes made here.</p>}
+        {!memberId && <Select label="Member" value={f.memberId} set={v => set('memberId', v)} options={[{ value: '', label: 'Pick…' }, ...members().map(m => ({ value: m.id, label: m.name }))]} />}
+        <Select label="Project" value={f.projectId} set={v => set('projectId', v)} options={[...projects.map(p => ({ value: p.id, label: p.name + (p.client ? ` (${p.client})` : '') })), { value: '__new', label: '+ New project…' }]} />
+        {f.projectId === '__new' && <Text label="New project name" value={f.newProject} set={v => set('newProject', v)} maxLength={120} autoFocus />}
+        <div class="row2">
+          <DateField label="From" value={f.start} set={v => set('start', v ?? '')} />
+          <DateField label="To" value={f.end} set={v => set('end', v ?? '')} />
+        </div>
+        <div class="row2">
+          <NumberField label={f.unit === 'percent' ? '% of their time' : 'Hours per week'} value={f.value} set={v => set('value', v)} min={0} max={f.unit === 'percent' ? 300 : 120} step={f.unit === 'percent' ? 5 : 1} />
+          <div class="field"><span class="label">In</span><Seg label="Unit" block value={f.unit} set={v => set('unit', v)} options={[{ value: 'percent', label: '%' }, { value: 'hours', label: 'Hours' }]} /></div>
+        </div>
+        {!fromSmartsheet && <div class="field"><span class="label">Kind</span><Seg label="Kind" block value={f.layer} set={v => set('layer', v as AllocationLayer)} options={[{ value: 'manual', label: 'Allocated' }, { value: 'plan', label: 'My plan / proposal' }]} />
+          <span class="hint">{f.layer === 'plan' ? 'Your proposal: shown hatched, never counted as allocated, never overwritten by an import.' : 'Counts as allocated, like Smartsheet.'}</span></div>}
+        {f.layer !== 'plan' && <Seg label="Confidence" block value={f.confidence} set={v => set('confidence', v as 'confirmed' | 'tentative')} options={[{ value: 'confirmed', label: 'Confirmed' }, { value: 'tentative', label: 'Tentative' }]} />}
+        <Text label="Role (optional)" value={f.role} set={v => set('role', v)} maxLength={80} />
+        <Area label="Note (optional)" rows={2} value={f.note} set={v => set('note', v)} maxLength={500} />
+      </form>
+    </Sheet>
+  );
+}
+
+export function WorkloadForm({ memberId, weekStart, onClose }: { memberId: string; weekStart?: string; onClose: () => void }) {
+  const s = settings();
+  const ws0 = weekStart ?? addDays(weekStartOf(todayISO(), s.weekStart), -7);
+  const cur = (ws: string) => app.repo.find('workload', workloadId(memberId, ws));
+  const [ws, setWs] = useState(ws0);
+  const w = cur(ws);
+  const [f, set] = useForm({ actualHours: w?.actualHours, overtimeHours: w?.overtimeHours, load: w?.load as number | undefined, stress: w?.stress as number | undefined, note: w?.note ?? '' });
+  const [problems, setProblems] = useState<string[]>([]);
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(weekStartOf(todayISO(), s.weekStart), -7 * i));
+  const pickWeek = (v: string) => {
+    setWs(v);
+    const x = cur(v);
+    set('actualHours', x?.actualHours); set('overtimeHours', x?.overtimeHours); set('load', x?.load); set('stress', x?.stress); set('note', x?.note ?? '');
+  };
+  const save = async (e?: Event) => {
+    e?.preventDefault();
+    const fields: Partial<Workload> = { memberId, weekStart: ws, actualHours: f.actualHours, overtimeHours: f.overtimeHours, load: f.load as Scale5 | undefined, stress: f.stress as Scale5 | undefined, note: f.note, source: w?.source ?? 'manual' };
+    const res = await run('Workload saved', () => app.cmd.upsert('workload', workloadId(memberId, ws), fields, 'Workload saved'));
+    if (res.ok) onClose(); else setProblems(res.problems);
+  };
+  return (
+    <Sheet title="Actual workload" onClose={onClose}
+      footer={<><span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="wl-form" class="btn primary">Save</button></>}>
+      <form id="wl-form" class="form" onSubmit={save}>
+        <Errors list={problems} />
+        <Select label="Week" value={ws} set={pickWeek} options={weeks.map((x, i) => ({ value: x, label: `${i === 0 ? 'This week' : i === 1 ? 'Last week' : `${i} weeks ago`} (from ${x.slice(8)}/${x.slice(5, 7)})` }))} />
+        <div class="row2">
+          <NumberField label="Hours worked" value={f.actualHours} set={v => set('actualHours', v)} min={0} max={120} />
+          <NumberField label="Of which overtime (optional)" value={f.overtimeHours} set={v => set('overtimeHours', v)} min={0} max={80} />
+        </div>
+        <Scale label="How full was their plate?" value={f.load} set={v => set('load', v)} hint={['light', 'too much']} />
+        <Scale label="Stress" value={f.stress} set={v => set('stress', v)} hint={['calm', 'very high']} />
+        <Area label="Note (optional)" rows={2} value={f.note} set={v => set('note', v)} maxLength={500} />
+      </form>
+    </Sheet>
+  );
+}

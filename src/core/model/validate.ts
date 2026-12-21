@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  AnyRecord, HolidayCalendar, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, ConnectorConfig, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -276,6 +276,91 @@ export function normaliseNudgeState(r: Partial<NudgeState>): Fields<NudgeState> 
   return { key: str(r.key, 120), snoozedUntil: optDate(r.snoozedUntil), dismissedOn: optDate(r.dismissedOn), reason: optStr(r.reason, 200) };
 }
 
+// ---- M3 records
+const num = (v: unknown, min: number, max: number): number | undefined => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : undefined;
+};
+const KINDS = ['billable', 'internal', 'presales', 'bench'] as const;
+export function normaliseProject(r: Partial<Project>): Fields<Project> {
+  return {
+    name: str(r.name, 120), code: optStr(r.code, 40), client: optStr(r.client, 80),
+    kind: oneOf(r.kind, KINDS, 'billable'), start: optDate(r.start), end: optDate(r.end),
+    status: r.status === 'closed' ? 'closed' : 'active', aliases: list(r.aliases, 20),
+  };
+}
+export function validateProject(p: Fields<Project>): string[] {
+  const e: string[] = [];
+  if (!p.name) e.push('Project name is required.');
+  if (p.start && p.end && p.end < p.start) e.push('The project cannot end before it starts.');
+  return e;
+}
+
+export function normaliseAllocation(r: Partial<Allocation>): Fields<Allocation> {
+  return {
+    memberId: str(r.memberId, 64), projectId: str(r.projectId, 64),
+    start: optDate(r.start) ?? '', end: optDate(r.end) ?? '',
+    percent: num(r.percent, 0, 300), hoursPerWeek: num(r.hoursPerWeek, 0, 120),
+    layer: oneOf(r.layer, ['smartsheet', 'manual', 'plan'] as const, 'manual'),
+    confidence: r.confidence === 'tentative' ? 'tentative' : 'confirmed',
+    batchId: optStr(r.batchId, 64), role: optStr(r.role, 80), note: optStr(r.note, 500),
+  };
+}
+export function validateAllocation(a: Fields<Allocation>): string[] {
+  const e: string[] = [];
+  if (!a.memberId) e.push('Pick a member.');
+  if (!a.projectId) e.push('Pick a project.');
+  if (!a.start || !a.end) e.push('Start and end dates are required.');
+  else if (a.end < a.start) e.push('The end date cannot be before the start.');
+  if (a.percent === undefined && a.hoursPerWeek === undefined) e.push('Give a % of time or hours per week.');
+  return e;
+}
+
+export function normaliseImportBatch(r: Partial<ImportBatch>): Fields<ImportBatch> {
+  const d: any = r.diff ?? {};
+  const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0);
+  return {
+    connector: str(r.connector, 40), fileName: optStr(r.fileName, 200), at: str(r.at, 40), rows: n(r.rows),
+    window: { from: optDate(r.window?.from) ?? '', to: optDate(r.window?.to) ?? '' },
+    memberIds: ids(r.memberIds, 200),
+    diff: { added: n(d.added), changed: n(d.changed), removed: n(d.removed), unchanged: n(d.unchanged) },
+    createdIds: ids(r.createdIds, 5000),
+    replaced: (Array.isArray(r.replaced) ? r.replaced : []).filter(x => typeof x?.id === 'string' && x.fields && typeof x.fields === 'object').slice(0, 5000),
+    projectIds: ids(r.projectIds, 500),
+    undoneAt: optStr(r.undoneAt, 40),
+  };
+}
+
+export function normaliseWorkload(r: Partial<Workload>): Fields<Workload> {
+  return {
+    memberId: str(r.memberId, 64), weekStart: optDate(r.weekStart) ?? '',
+    actualHours: num(r.actualHours, 0, 120), overtimeHours: num(r.overtimeHours, 0, 80),
+    load: scale(r.load), stress: scale(r.stress),
+    source: oneOf(r.source, ['oneOnOne', 'timesheet', 'manual'] as const, 'manual'), note: optStr(r.note, 500),
+  };
+}
+export function validateWorkload(w: Fields<Workload>): string[] {
+  const e: string[] = [];
+  if (!w.memberId) e.push('Pick a member.');
+  if (!w.weekStart) e.push('Week is required.');
+  if (w.actualHours === undefined && w.load === undefined && w.stress === undefined) e.push('Enter hours, load or stress.');
+  return e;
+}
+
+function normaliseMapping(m: any): ImportMapping | undefined {
+  if (!m || typeof m !== 'object' || !str(m.member, 120) || !str(m.project, 120)) return undefined;
+  const o = (k: string) => optStr(m[k], 120);
+  return {
+    layout: m.layout === 'weeks' ? 'weeks' : 'range', member: str(m.member, 120), project: str(m.project, 120),
+    start: o('start'), end: o('end'), percent: o('percent'), hours: o('hours'), client: o('client'), code: o('code'),
+    status: o('status'), role: o('role'), weekValue: m.weekValue === 'hours' ? 'hours' : 'percent', dateOrder: m.dateOrder === 'MDY' ? 'MDY' : 'DMY',
+  };
+}
+export function normaliseConnectorConfig(r: Partial<ConnectorConfig>): Fields<ConnectorConfig> {
+  return { connector: str(r.connector, 40), mapping: normaliseMapping(r.mapping), ignoredNames: list(r.ignoredNames, 200) };
+}
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -290,6 +375,11 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'openPoint': { const f = normaliseOpenPoint(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOpenPoint(f) }; }
     case 'note': { const f = normaliseNote(r); return { record: { ...base, ...f } as AnyRecord, errors: validateNote(f) }; }
     case 'leadReflection': { const f = normaliseReflection(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReflection(f) }; }
+    case 'project': { const f = normaliseProject(r); return { record: { ...base, ...f } as AnyRecord, errors: validateProject(f) }; }
+    case 'allocation': { const f = normaliseAllocation(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAllocation(f) }; }
+    case 'importBatch': { const f = normaliseImportBatch(r); return { record: { ...base, ...f } as AnyRecord, errors: f.connector ? [] : ['Missing connector.'] }; }
+    case 'workload': { const f = normaliseWorkload(r); return { record: { ...base, ...f } as AnyRecord, errors: validateWorkload(f) }; }
+    case 'connectorConfig': { const f = normaliseConnectorConfig(r); return { record: { ...base, ...f } as AnyRecord, errors: f.connector ? [] : ['Missing connector.'] }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };
   }

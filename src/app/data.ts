@@ -1,8 +1,9 @@
 // Selectors for the M1 records and the TeamData snapshot the rules and Lead Coach work on.
 import { todayISO } from '../core/dates';
+import type { AllocCtx } from '../core/calc/alloc';
 import type { TeamData } from '../core/calc/people';
 import type { Member, Note, OneOnOne, OpenPoint, Win } from '../core/model/types';
-import { app, lastExportAt, me, members, settings, stakeholders } from './state';
+import { app, calendars, lastExportAt, me, members, settings, stakeholders } from './state';
 import { syncView } from './sync';
 
 export const allWins = (): Win[] => app.repo.list('win').slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
@@ -13,6 +14,16 @@ export const allOneOnOnes = (): OneOnOne[] => app.repo.list('oneOnOne');
 /** Any member by id, archived or Me included (for names in history). */
 export const memberById = (id: string): Member | undefined => app.repo.find('member', id);
 export const shortName = (id: string) => { const m = memberById(id); return m ? m.shortName || m.name : 'someone'; };
+
+/** Projects, allocations and workload, for the allocation calculations. */
+export function allocCtx(): AllocCtx {
+  return {
+    settings: settings(), calendars: calendars(), projects: app.repo.list('project'),
+    allocations: app.repo.list('allocation'), workloads: app.repo.list('workload'),
+  };
+}
+export const importBatches = () => app.repo.list('importBatch').slice().sort((a, b) => b.at.localeCompare(a.at));
+export const projectName = (id: string) => app.repo.find('project', id)?.name ?? 'Unknown project';
 
 export function teamData(now = new Date()): TeamData {
   const s = settings();
@@ -33,5 +44,7 @@ export function teamData(now = new Date()): TeamData {
     nudgeStates: app.repo.list('nudgeState'),
     lastExportAt: lastExportAt.value,
     syncOn: !['off', 'unavailable'].includes(syncView.value.phase),
+    alloc: allocCtx(),
+    batches: importBatches(),
   };
 }

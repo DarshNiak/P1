@@ -1,6 +1,7 @@
 // Pure calculations over the team's records (no storage, no UI): 1:1 timing, wins, open points.
 import { addDays, daysBetween, weekday, type ISODate } from '../dates';
-import type { LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, Settings, Stakeholder, Win } from '../model/types';
+import type { AllocCtx } from './alloc';
+import type { ImportBatch, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, Settings, Stakeholder, Win } from '../model/types';
 
 /** Everything the rules and screens need, gathered once. */
 export interface TeamData {
@@ -20,6 +21,9 @@ export interface TeamData {
   nudgeStates: NudgeState[];
   lastExportAt: string | null;
   syncOn: boolean;
+  /** M3: projects, allocations, workload (absent in older callers: those rules then stay quiet) */
+  alloc?: AllocCtx;
+  batches?: ImportBatch[];
 }
 
 export const OLD_POINT_DAYS = 14;

@@ -3,7 +3,7 @@
 import { formatDate, partOfDay, todayISO } from '../../core/dates';
 import { trackLabel } from '../../core/model/types';
 import { isFull } from '../../app/prefs';
-import { calendars, lastExportAt, me, members, settings, stakeholders } from '../../app/state';
+import { app, calendars, lastExportAt, me, members, settings, stakeholders } from '../../app/state';
 import { Avatar, Card, Chip } from '../../ui/bits';
 import { Icon } from '../../ui/icons';
 import { todayCards } from '../index';
@@ -35,6 +35,7 @@ export function SetupChecklist() {
     { done: calendars().some(c => c.holidays.length > 0), label: 'Add your public holidays', href: '#/holidays' },
     { done: stakeholders().some(s => s.relation === 'manager'), label: 'Add your manager', href: '#/stakeholders' },
     { done: !!lastExportAt.value, label: 'Make your first backup', href: '#/settings' },
+    { done: app.repo.list('importBatch').length > 0 || app.repo.list('allocation').length > 0, label: 'Import your Smartsheet allocation', href: '#/allocation/import/new' },
   ];
   const done = items.filter(i => i.done).length;
   if (done === items.length) return null;
