@@ -10,14 +10,21 @@ The full design is in [`docs/PRD.md`](docs/PRD.md).
 **M0 (skeleton & masters) built, v0.1.0.** First-run setup with no dummy data (you, work week, holidays, team),
 members (and your own profile), stakeholders, holiday calendars (paste a list or import `.ics`), Focus ⇄ Full switch,
 undo for every change, full export / import (plain or encrypted with a passphrase), daily local snapshots,
-installable PWA that opens offline. Everything is stored on the device (IndexedDB); cloud sync arrives in M2.
+installable PWA that opens offline. Everything is stored on the device (IndexedDB).
+
+**M2 (cloud sync & security) built, v0.2.0.** Optional sync between your devices through your own free Firebase
+project, **end-to-end encrypted** (the cloud stores only ciphertext), offline-first with an outbox, conflict review,
+status icon in the top bar, printable recovery sheet, and an app lock PIN. It switches on once
+`src/firebase-config.ts` is filled in (see *Cloud sync set-up* below).
 Next: M1 (1:1 mode, wins, open points, Today nudges, Lead Coach core).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).
   It opens full screen and the browser keeps your data.
 - **PC:** open the site; `D` switches Focus/Full, `Ctrl+Z` undoes the last change.
-- **Move data between devices** (until cloud sync): Settings → Export everything, then Import a backup on the other device.
+- **Sync between devices:** on the first device Settings → Sync & security → Turn on sync (email + a master
+  passphrase of 12+ characters), print the recovery sheet. On every other device choose **Sync from my cloud** on
+  the welcome screen. Without sync: Settings → Export everything, then Import a backup on the other device.
 
 ## Develop
 ```bash
@@ -25,9 +32,14 @@ npm install
 npm run dev        # local dev server
 npm test           # unit tests (vitest)
 npm run e2e        # build + browser smoke test on phone and desktop sizes (needs Playwright on the machine)
+npm run test:emulator   # sync tests against the real Firebase emulators (start them first, see below)
+npm run e2e:sync        # browser sync test: PC + phone against the emulators
 npm run build      # production build into dist/
 ```
-Code map: `src/core` (records, commands + undo, storage, crypto, backups), `src/modules/<feature>` (one folder per
+Firebase emulators (need Java 21+): `npx firebase-tools@15 emulators:start --only auth,firestore --project demo-tc`
+(uses `firebase.json` and `firestore.rules`).
+
+Code map: `src/core` (records, commands + undo, storage, crypto, backups, `sync/` cloud client and engine), `src/modules/<feature>` (one folder per
 feature, registered in `src/modules/index.ts`), `src/ui` (components), `src/app` (shell, setup, router).
 
 ## Deploy
@@ -35,3 +47,19 @@ Same as Rooftop Acres and AOE: pushing to `main` runs `.github/workflows/deploy.
 and publishes `dist/` to the `gh-pages` branch. Turn Pages on once in **Settings → Pages**: *Deploy from a branch*,
 branch `gh-pages`, folder `/ (root)`. GitHub Pages on a private repository needs a paid GitHub plan; on a free plan
 the repository must be public (only code is in it; team data never is).
+
+## Cloud sync set-up (once, about 10 minutes)
+1. <https://console.firebase.google.com> → **Add project** (e.g. `team-compass`), Google Analytics off. It stays on
+   the free **Spark** plan.
+2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable** (leave "passwordless" off).
+3. **Build → Firestore Database → Create database**, *production mode*, the region nearest to you (cannot be changed later).
+4. **Firestore → Rules**: paste [`firestore.rules`](firestore.rules) → **Publish**.
+5. **Project settings → General → Your apps → Web (`</>`)**, any nickname, no hosting. Copy `apiKey` and `projectId`
+   into `src/firebase-config.ts` (they are public by design; the rules and the encryption protect the data). Deploy.
+6. In the app: Settings → Sync & security → Turn on sync. Then, so nobody else can create accounts in your project:
+   **Authentication → Settings → User actions → untick "Enable create (sign-up)"**. Your other devices *sign in*,
+   which still works.
+
+What the cloud sees: per record an encrypted blob, a revision number, a device id and a server time. Names, notes,
+record types: nothing readable. The passphrase never leaves your devices; forget it and the cloud copy is unreadable
+(your devices and backup files still have the data).

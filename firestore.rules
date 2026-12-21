@@ -1,0 +1,30 @@
+// Team Compass — Firestore security rules. Paste into Firebase console → Firestore Database → Rules → Publish.
+// Each account can read and write only its own folder users/{uid}/…; everything else is closed.
+// What is stored there is ciphertext (the app encrypts every record on the device before upload).
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // one encrypted document per record
+    match /users/{uid}/r/{id} {
+      allow read: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['c', 'iv', 'rev', 'del', 'dev', 'sv', 'u'])
+        && request.resource.data.c is string && request.resource.data.c.size() < 900000
+        && request.resource.data.iv is string
+        && request.resource.data.rev is int
+        && request.resource.data.u == request.time;
+      allow delete: if owner(uid);
+    }
+
+    // key-derivation salt and passphrase check value: written once, by the first device
+    match /users/{uid}/meta/{doc} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && doc == 'crypto';
+      allow update, delete: if false;
+    }
+
+    match /{path=**} { allow read, write: if false; }
+  }
+}

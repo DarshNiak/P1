@@ -280,3 +280,34 @@ table.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .hol-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .hol-row .d { width: 108px; flex: none; font-weight: 600; font-size: var(--fs-sm); }
 .hol-row .n { flex: 1; min-width: 0; }
+
+/* ---- sync & security (M2) */
+.page.narrow { max-width: 720px; }
+p.err, .err.small { color: var(--risk); }
+.sync-ind.ok { color: var(--ok); }
+.sync-ind.warn { color: var(--warn); }
+.sync-ind.bad, .sync-ind.attention { color: var(--risk); }
+.sync-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sync-big { width: 32px; height: 32px; flex: none; color: var(--text-2); }
+.sync-big.ok { color: var(--ok); } .sync-big.warn { color: var(--warn); } .sync-big.bad { color: var(--risk); }
+.list.conflicts li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
+.lock { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
+.lock-box { width: min(340px, 100%); display: grid; gap: 12px; justify-items: center; text-align: center; }
+.lock-box .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lock-box .brand img { width: 28px; height: 28px; }
+.lock-icon { width: 40px; height: 40px; color: var(--text-2); }
+.lock-box .input { width: 100%; }
+.input.pin { text-align: center; font-size: 28px; letter-spacing: .5em; padding-left: .5em; }
+.recovery h1 { font-size: 22px; margin: 0 0 6px; }
+.recovery h2 { font-size: 16px; margin: 18px 0 6px; }
+.kv.big { margin: 14px 0; grid-template-columns: minmax(150px, 35%) 1fr; }
+.kv.big dd { font-weight: 600; }
+.kv.big dd.write { border-bottom: 1px solid var(--text); min-height: 28px; }
+@media print {
+  nav.side, nav.bottom, .topbar, .banner, .no-print, .toasts { display: none !important; }
+  .main { margin: 0 !important; padding: 0 !important; }
+  body { background: #fff; color: #000; }
+  .recovery .card { border: none; box-shadow: none; }
+}
+.notice:has(> svg) { display: flex; gap: 8px; align-items: flex-start; }
+.notice > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }

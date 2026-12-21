@@ -3,7 +3,9 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './app/prefs';
 import { App } from './app/App';
+import { initLock } from './app/lock';
 import { boot } from './app/state';
+import { initSync } from './app/sync';
 import { watchForUpdates } from './app/update';
 import { APP_NAME } from './config';
 
@@ -22,7 +24,12 @@ function fatal(message: string) {
 }
 
 boot()
-  .then(() => { render(<App />, root); watchForUpdates(); })
+  .then(async () => {
+    await initLock();
+    render(<App />, root);
+    watchForUpdates();
+    initSync().catch(e => console.error("sync", e)); // sync problems never stop the app
+  })
   .catch(e => fatal(e instanceof Error ? e.message : String(e)));
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

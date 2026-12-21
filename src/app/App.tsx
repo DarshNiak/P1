@@ -10,6 +10,9 @@ import { Toasts } from '../ui/toast';
 import { density, toggleDensity } from './prefs';
 import { go, route } from './router';
 import { Setup } from './Setup';
+import { LockScreen } from './LockScreen';
+import { locked } from './lock';
+import { SyncIndicator } from '../modules/settings/Sync';
 import { app, settings, undoLast } from './state';
 import { newVersion } from './update';
 
@@ -66,6 +69,7 @@ export function App() {
 
   useEffect(() => { document.title = s.setupDone ? `${title} · ${APP_NAME}` : APP_NAME; }, [title, s.setupDone]);
 
+  if (locked.value) return <><LockScreen /><DialogHost /></>;
   if (!s.setupDone) return <><Setup /><DialogHost /><Toasts /></>;
 
   return (
@@ -94,6 +98,7 @@ export function App() {
           {/* top-level pages already show a big heading: the bar title appears once it scrolls away */}
           <div class="title" aria-hidden={!backTo && !scrolled ? 'true' : undefined} style={!backTo && !scrolled ? { visibility: 'hidden' } : undefined}>{title}</div>
           {app.cmd.canUndo.value && <button class="icon-btn" aria-label={`Undo: ${app.cmd.lastLabel.value}`} title={`Undo: ${app.cmd.lastLabel.value} (Ctrl+Z)`} onClick={undoLast}><Icon name="undo" /></button>}
+          <SyncIndicator />
           <DensitySwitch />
         </header>
         <main id="content">

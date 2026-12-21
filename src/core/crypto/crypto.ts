@@ -33,15 +33,25 @@ export async function deriveKey(passphrase: string, salt: Uint8Array, iterations
   );
 }
 
-export async function encrypt(key: CryptoKey, plain: Uint8Array): Promise<{ iv: Uint8Array; data: Uint8Array }> {
+/** AES-GCM with a fresh 96-bit IV. `aad` (optional) is authenticated but not encrypted: decrypting needs the same value. */
+export async function encrypt(key: CryptoKey, plain: Uint8Array, aad?: Uint8Array): Promise<{ iv: Uint8Array; data: Uint8Array }> {
   const iv = randomBytes(12);
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, plain as BufferSource));
+  const data = new Uint8Array(await crypto.subtle.encrypt(gcm(iv, aad), key, plain as BufferSource));
   return { iv, data };
 }
 
 /** Throws if the key is wrong or the data was changed (AES-GCM checks integrity). */
-export async function decrypt(key: CryptoKey, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, data as BufferSource));
+export async function decrypt(key: CryptoKey, iv: Uint8Array, data: Uint8Array, aad?: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.decrypt(gcm(iv, aad), key, data as BufferSource));
+}
+function gcm(iv: Uint8Array, aad?: Uint8Array): AesGcmParams {
+  return aad ? { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad as BufferSource } : { name: 'AES-GCM', iv: iv as BufferSource };
+}
+
+/** PBKDF2-SHA-256 bits (for secrets that are not keys, such as the cloud sign-in password). */
+export async function deriveBits(passphrase: string, salt: Uint8Array, iterations: number, bits = 256): Promise<Uint8Array> {
+  const base = await crypto.subtle.importKey('raw', utf8(passphrase) as BufferSource, 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations }, base, bits));
 }
 
 export const canGzip = () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';

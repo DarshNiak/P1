@@ -9,10 +9,12 @@ const versionFile: Plugin = {
 };
 
 // Content Security Policy for the built site only (the dev server needs its own websocket and inline helpers).
-// connect-src gets the Firebase hosts when cloud sync arrives (M2).
+// connect-src allows only the three Firebase endpoints sync uses (plus the local emulators in test builds).
+const FIREBASE = 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com';
+const EMULATORS = process.env.VITE_EMULATOR ? ' http://127.0.0.1:9099 http://127.0.0.1:8080' : '';
 const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-  "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'", "base-uri 'self'", "form-action 'none'", "object-src 'none'",
+  `connect-src 'self' ${FIREBASE}${EMULATORS}`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'self'", "form-action 'none'", "object-src 'none'",
 ].join('; ');
 const csp: Plugin = {
   name: 'csp', apply: 'build',

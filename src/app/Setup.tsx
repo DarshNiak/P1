@@ -10,10 +10,12 @@ import { HolidayPreview } from '../modules/holidays/HolidayImport';
 import { TRACK_OPTIONS } from '../modules/members/MemberForm';
 import { addMembers, parseNameLines } from '../modules/members/PasteMembers';
 import { ImportSheet } from '../modules/settings/Backup';
+import { ConnectSheet } from '../modules/settings/Sync';
 import { Avatar } from '../ui/bits';
 import { Area, Errors, NumberField, Seg, Select, Text, WeekdayPicker, useForm } from '../ui/form';
 import { Icon } from '../ui/icons';
 import { app, calendars, me, members, settings, stakeholders } from './state';
+import { cloudAvailable } from './sync';
 
 const STEPS = 5;
 
@@ -25,6 +27,7 @@ async function attempt(fn: () => Promise<unknown>, setProblems: (p: string[]) =>
 export function Setup() {
   const [step, setStep] = useState(0);
   const [restoring, setRestoring] = useState(false);
+  const [joining, setJoining] = useState(false);
   const next = () => { setStep(step + 1); window.scrollTo(0, 0); };
   const prev = () => { setStep(step - 1); window.scrollTo(0, 0); };
   return (
@@ -33,7 +36,7 @@ export function Setup() {
         <div class="card-b">
           <div class="brand"><img src="./icon.svg" alt="" />{APP_NAME}</div>
           {step > 0 && <div class="steps" aria-label={`Step ${step} of ${STEPS}`}>{Array.from({ length: STEPS }, (_, i) => <span key={i} class={i < step ? 'on' : ''} />)}</div>}
-          {step === 0 && <Welcome onStart={next} onRestore={() => setRestoring(true)} />}
+          {step === 0 && <Welcome onStart={next} onRestore={() => setRestoring(true)} onJoin={() => setJoining(true)} />}
           {step === 1 && <AboutYou onNext={next} />}
           {step === 2 && <WorkWeek onNext={next} onBack={prev} />}
           {step === 3 && <Holidays onNext={next} onBack={prev} />}
@@ -42,6 +45,7 @@ export function Setup() {
         </div>
       </div>
       {restoring && <ImportSheet onClose={() => setRestoring(false)} />}
+      {joining && <ConnectSheet initialMode="signin" onClose={() => setJoining(false)} />}
     </div>
   );
 }
@@ -57,15 +61,17 @@ function Nav({ onBack, onNext, nextLabel = 'Next', skip }: { onBack?: () => void
   );
 }
 
-function Welcome({ onStart, onRestore }: { onStart: () => void; onRestore: () => void }) {
+function Welcome({ onStart, onRestore, onJoin }: { onStart: () => void; onRestore: () => void; onJoin: () => void }) {
+  const cloud = cloudAvailable();
   return (
     <div class="stack">
       <h1>Your team, in one place</h1>
       <p class="muted">1:1s, wins, goals, learning, allocation, leave and reports for your team, on your phone and your PC. It also helps you grow as a lead.</p>
       <p class="muted">Nothing is pre-filled. Setup takes about three minutes, and every step can be done later.</p>
-      <div class="notice"><Icon name="shield" /> Your data stays on this device. Nothing is sent anywhere.</div>
+      <div class="notice"><Icon name="shield" /> {cloud ? 'Your data stays on this device. If you turn on sync, it is encrypted here before it goes to your own cloud account.' : 'Your data stays on this device. Nothing is sent anywhere.'}</div>
       <div class="actions">
         <button class="btn primary" onClick={onStart}>Start setup</button>
+        {cloud && <button class="btn" onClick={onJoin}><Icon name="cloud" />Sync from my cloud</button>}
         <button class="btn" onClick={onRestore}><Icon name="upload" />Restore from a backup</button>
       </div>
     </div>

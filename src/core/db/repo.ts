@@ -11,6 +11,8 @@ export class Repo {
   private map = new Map<string, AnyRecord>();
   private cache = new Map<string, { rev: number; list: AnyRecord[] }>();
   readonly rev = signal(0);
+  /** Called after every local write (commands, imports): the sync engine schedules a push. */
+  onLocalWrite: (() => void) | null = null;
 
   constructor(readonly backend: Backend) {}
 
@@ -60,6 +62,14 @@ export class Repo {
     await this.backend.putMany(records);
     for (const r of records) this.map.set(r.id, r);
     this.bump();
+    this.onLocalWrite?.();
+  }
+
+  /** Store records that came from the cloud: not queued for push. */
+  async applyRemote(records: AnyRecord[], known: [string, string][], dropOutbox: string[]): Promise<void> {
+    await this.backend.applyRemote(records, known, dropOutbox);
+    for (const r of records) this.map.set(r.id, r);
+    if (records.length) this.bump();
   }
 
   /** Replace everything (restore). Storage is cleared and refilled first. */
@@ -68,5 +78,6 @@ export class Repo {
     await this.backend.putMany(records);
     this.map = new Map(records.map(r => [r.id, r]));
     this.bump();
+    this.onLocalWrite?.();
   }
 }

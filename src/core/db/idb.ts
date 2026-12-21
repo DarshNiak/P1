@@ -1,12 +1,13 @@
 // A tiny IndexedDB wrapper (no library). Stores:
 //   records   — every record, keyed by id
 //   outbox    — ids changed since the last sync push (consumed by cloud sync, M2)
+//   sync      — record id → cloud updateTime last seen (v2, cloud sync)
 //   meta      — small device values (last export, last pull, …)
 //   snapshots — daily local copies of all records (kept 14) and safety copies before imports
 import type { AnyRecord } from '../model/types';
-import type { Backend, Snapshot, SnapshotInfo } from './backend';
+import type { Backend, Snapshot, SnapshotInfo, SyncAck } from './backend';
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -27,9 +28,11 @@ export function openDB(name: string, factory: IDBFactory = indexedDB): Promise<I
       if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'id' }).createIndex('type', 'type');
       if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox');
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('sync')) db.createObjectStore('sync');
       if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots', { keyPath: 'id' });
     };
-    r.onsuccess = () => res(r.result);
+    // a newer version opened in another tab: let it upgrade (this tab reloads on its next use)
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); res(r.result); };
     r.onerror = () => rej(r.error);
     r.onblocked = () => rej(new Error('The database is open in another tab with an older version. Close other tabs and reload.'));
   });
@@ -65,6 +68,46 @@ export class IdbBackend implements Backend {
   }
   async outbox(): Promise<string[]> {
     return (await req(this.db.transaction('outbox').objectStore('outbox').getAllKeys())) as string[];
+  }
+  async outboxEntries(): Promise<[string, string][]> {
+    const tx = this.db.transaction('outbox'), st = tx.objectStore('outbox');
+    const [keys, vals] = await Promise.all([req(st.getAllKeys()), req(st.getAll())]);
+    return keys.map((k, i) => [String(k), String(vals[i])]);
+  }
+  async markAllPending(): Promise<void> {
+    const all = await this.loadAll();
+    const tx = this.db.transaction('outbox', 'readwrite'), ob = tx.objectStore('outbox');
+    for (const r of all) ob.put(r.updatedAt, r.id);
+    await done(tx);
+  }
+  async ackOutbox(acks: SyncAck[]): Promise<void> {
+    if (!acks.length) return;
+    const tx = this.db.transaction(['outbox', 'sync'], 'readwrite');
+    const ob = tx.objectStore('outbox'), sy = tx.objectStore('sync');
+    for (const a of acks) {
+      sy.put(a.ut, a.id);
+      const g = ob.get(a.id);
+      g.onsuccess = () => { if (g.result === a.updatedAt) ob.delete(a.id); };
+    }
+    await done(tx);
+  }
+  async applyRemote(records: AnyRecord[], known: [string, string][], dropOutbox: string[]): Promise<void> {
+    const tx = this.db.transaction(['records', 'outbox', 'sync'], 'readwrite');
+    const rs = tx.objectStore('records'), ob = tx.objectStore('outbox'), sy = tx.objectStore('sync');
+    for (const r of records) rs.put(r);
+    for (const [id, ut] of known) sy.put(ut, id);
+    for (const id of dropOutbox) ob.delete(id);
+    await done(tx);
+  }
+  async syncKnown(): Promise<Map<string, string>> {
+    const st = this.db.transaction('sync').objectStore('sync');
+    const [keys, vals] = await Promise.all([req(st.getAllKeys()), req(st.getAll())]);
+    return new Map(keys.map((k, i) => [String(k), String(vals[i])]));
+  }
+  async clearSyncState(): Promise<void> {
+    const tx = this.db.transaction('sync', 'readwrite');
+    tx.objectStore('sync').clear();
+    await done(tx);
   }
   async listSnapshots(): Promise<SnapshotInfo[]> {
     const all: Snapshot[] = await req(this.db.transaction('snapshots').objectStore('snapshots').getAll());

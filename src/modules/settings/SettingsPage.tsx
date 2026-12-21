@@ -16,6 +16,8 @@ import { Check, Errors, NumberField, Seg, Select, Text, WeekdayPicker, useForm }
 import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { ExportSheet, ImportSheet } from './Backup';
+import { SyncSummaryCard } from './Sync';
+import { cloudAvailable, signOutDevice, syncView } from '../../app/sync';
 
 export function TeamSettings() {
   const s = settings();
@@ -90,7 +92,8 @@ function DataCard() {
 
   const erase = async () => {
     if (!await confirmDialog({ title: 'Erase all data on this device?', danger: true, confirm: 'Erase everything', typeToConfirm: 'ERASE',
-      body: <><p>Every member, setting, snapshot and preference on this device is deleted, and the app starts empty.</p><p>Export a backup first if you want to keep anything.</p></> })) return;
+      body: <><p>Every member, setting, snapshot and preference on this device is deleted, and the app starts empty.</p><p>{syncView.value.phase !== 'off' && syncView.value.phase !== 'unavailable' ? 'Your cloud copy is not touched: sign in again to get it back.' : 'Export a backup first if you want to keep anything.'}</p></> })) return;
+    if (syncView.value.phase !== 'off' && syncView.value.phase !== 'unavailable') await signOutDevice().catch(() => {});
     await app.backend.destroy();
     try { Object.keys(localStorage).filter(k => k.startsWith('tc.')).forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
     location.hash = '';
@@ -100,7 +103,7 @@ function DataCard() {
   return (
     <Card title="Data & backups">
       <p class="muted small">
-        Everything is stored on this device. {last ? <>Last export: <b>{relativeDays(last.slice(0, 10), todayISO())}</b>.</> : <b>No export yet.</b>} Export regularly and keep the file somewhere safe; it is also how you move data to another device until cloud sync arrives.
+        Everything is stored on this device{syncView.value.phase !== 'off' && syncView.value.phase !== 'unavailable' ? ' and synced, encrypted, to your cloud' : ''}. {last ? <>Last export: <b>{relativeDays(last.slice(0, 10), todayISO())}</b>.</> : <b>No export yet.</b>} Export regularly and keep the file somewhere safe{cloudAvailable() ? '' : '; it is also how you move data to another device'}.
       </p>
       <div class="actions">
         <button class="btn primary" onClick={() => setSheet('export')}><Icon name="download" />Export everything</button>
@@ -153,7 +156,7 @@ export function SettingsPage() {
       <div class="page-head"><div class="grow"><h1>Settings</h1></div></div>
       <div class="grid2">
         <div class="stack"><TeamSettings /><Appearance /></div>
-        <div class="stack"><DataCard /><About /></div>
+        <div class="stack"><SyncSummaryCard /><DataCard /><About /></div>
       </div>
     </div>
   );
