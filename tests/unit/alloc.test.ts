@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { band, benchWeeks, capacity, dataFrom, rollOff, utilization, weekAlloc, weekLoad, type AllocCtx } from '../../src/core/calc/alloc';
+import { band, basisText, benchWeeks, weekBasis, capacity, dataFrom, rollOff, utilization, weekAlloc, weekLoad, type AllocCtx } from '../../src/core/calc/alloc';
 import { activeNudges } from '../../src/core/calc/nudges';
 import type { TeamData } from '../../src/core/calc/people';
 import { checkRecord } from '../../src/core/model/validate';
@@ -40,6 +40,15 @@ describe('capacity and weekly allocation', () => {
   it('turns hours per week into %', () => {
     const c = ctx({ allocations: [alloc('a1', 'm2', 'p1', '2027-01-04', '2027-01-31', { percent: undefined, hoursPerWeek: 22.5 })] });
     expect(weekAlloc(ben, '2027-01-11', c).confirmed).toBe(50);
+  });
+  it('45 h a week is 100% with 9 h days, from the team setting or the person', () => {
+    const nine = rec({ id: 'settings', type: 'settings', setupDone: true, defaultCalendarId: 'cal', hoursPerDay: 9 });
+    const c = ctx({ settings: nine, allocations: [alloc('a1', 'm1', 'p1', '2027-01-04', '2027-01-31', { percent: undefined, hoursPerWeek: 45 })] });
+    expect(weekAlloc(asha, '2027-01-11', c).confirmed).toBe(100);
+    expect(basisText(weekBasis(asha, nine))).toBe('5 days × 9 h = 45 h (team setting)');
+    expect(basisText(weekBasis(ben, settings))).toBe('5 days × 9 h = 45 h (own hours per day)');
+    // with the team at 8 h, 45 h is 112.5%
+    expect(weekAlloc(asha, '2027-01-11', { ...c, settings }).confirmed).toBe(112.5);
   });
   it('bands', () => {
     expect([0, 19, 20, 79, 80, 100, 101].map(band)).toEqual(['bench', 'bench', 'partial', 'partial', 'full', 'full', 'over']);

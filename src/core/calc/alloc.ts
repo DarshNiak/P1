@@ -76,6 +76,14 @@ export function capacity(m: Member, ws: ISODate, ctx: AllocCtx): number {
 
 const normalWeekHours = (m: Member, s: Settings) => (s.workingDays.length || 5) * hoursPerDay(m, s);
 
+/** What "100%" means in hours for this person: working days × hours per day, and whether the hours are their own. */
+export function weekBasis(m: Member, s: Settings): { days: number; hpd: number; hours: number; own: boolean } {
+  const days = s.workingDays.length || 5, hpd = hoursPerDay(m, s);
+  return { days, hpd, hours: Math.round(days * hpd * 10) / 10, own: m.hoursPerDay !== undefined };
+}
+/** The text under an hours figure: "5 days × 9 h = 45 h (team setting)". */
+export const basisText = (b: ReturnType<typeof weekBasis>) => `${b.days} days × ${b.hpd} h = ${b.hours} h (${b.own ? 'own hours per day' : 'team setting'})`;
+
 /** The allocation's % of a full week, before partial weeks. */
 export function allocationPct(a: Allocation, m: Member, s: Settings): number {
   if (a.percent !== undefined) return a.percent;

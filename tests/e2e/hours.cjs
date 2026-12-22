@@ -1,0 +1,31 @@
+// Repro: team hours per day 9, allocation 45 h/week should be 100%.
+const { chromium } = require('playwright');
+const path = require('path');
+const { setup } = require('./smoke.cjs');
+const URL = process.env.URL;
+const OUT = process.argv[2] || 'test-results';
+(async () => {
+  const browser = await chromium.launch();
+  const d = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+  await d.clock.setFixedTime(new Date('2027-01-13T10:00:00'));
+  await setup(d);
+  await d.goto(URL + '#/settings');
+  await d.getByLabel('Hours per day').first().fill('9');
+  await d.getByRole('button', { name: 'Save' }).first().click();
+  await d.waitForTimeout(500);
+  await d.goto(URL + '#/allocation/manual');
+  await d.getByRole('button', { name: 'Add allocation', exact: true }).click();
+  const sheet = d.locator('.sheet');
+  await sheet.getByRole('group', { name: 'Who (one or more)' }).getByRole('button').nth(0).click();
+  await sheet.getByLabel('New project name').fill('P');
+  await sheet.getByRole('group', { name: 'Unit' }).getByRole('button', { name: 'Hours' }).click().catch(async () => sheet.getByRole('radio', { name: 'Hours' }).click());
+  await sheet.getByLabel('Hours per week').fill('45');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await d.waitForTimeout(800);
+  console.log((await d.locator('main').innerText()).split('\n').filter(l => /%|h/.test(l)).slice(0, 15).join('\n'));
+  await d.screenshot({ path: path.join(OUT, 'hours-1.png'), fullPage: true });
+  await d.goto(URL + '#/allocation');
+  await d.waitForTimeout(800);
+  await d.screenshot({ path: path.join(OUT, 'hours-2.png'), fullPage: true });
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

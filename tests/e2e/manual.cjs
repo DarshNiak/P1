@@ -77,6 +77,31 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await d.screenshot({ path: path.join(OUT, 'manual-desktop-2-grid.png') });
 
+  // ---------- hours per week: the % follows the team's (or the person's own) hours per day
+  await d.goto(URL + '#/settings');
+  const teamCard = d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'Team', exact: true }) });
+  await teamCard.getByLabel('Hours per day').fill('9');
+  await teamCard.getByRole('button', { name: 'Save' }).click();
+  await d.getByText('Saved team settings').waitFor();
+  await d.goto(URL + '#/allocation/manual');
+  await d.getByRole('heading', { name: 'Enter allocation' }).waitFor();
+  await d.getByRole('button', { name: 'Add allocation', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Who (one or more)' }).getByRole('button').nth(1).click();
+  await sheet.getByLabel('Project', { exact: true }).selectOption({ label: 'CAP Training' });
+  await sheet.getByRole('radio', { name: 'Hours', exact: true }).click();
+  await sheet.getByLabel('Hours per week').fill('45');
+  await sheet.getByLabel('From').fill('2027-02-01');
+  check(await sheet.getByText('45 h = 100% of 5 days × 9 h = 45 h (team setting)').isVisible(), 'form shows 45 h as 100% of a 9 h-day week');
+  await d.screenshot({ path: path.join(OUT, 'manual-desktop-3-hours.png') });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await d.getByText('Added allocation').waitFor();
+  await d.goto(URL + '#/allocation');
+  await d.getByRole('button', { name: 'Later weeks' }).click();
+  check(await d.getByRole('button', { name: /^Test Member B, week of 1 Feb: 100% allocated/ }).count() === 1, 'grid: 45 h/wk with 9 h days is 100%');
+  await d.getByRole('button', { name: /^Test Member B, week of 1 Feb/ }).click();
+  check(await sheet.getByText('100% = a normal week of 5 days × 9 h = 45 h (team setting).').isVisible(), 'week sheet explains what 100% is');
+  await sheet.getByRole('button', { name: 'Close', exact: true }).last().click();
+
   // ---------- phone
   const phone = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
   const p = await phone.newPage();

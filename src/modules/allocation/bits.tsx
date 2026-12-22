@@ -1,6 +1,7 @@
 // Shared pieces of the allocation screens: the coloured % cell, labels, the week breakdown sheet.
 import { addDays, formatDate } from '../../core/dates';
-import { band, type WeekAlloc } from '../../core/calc/alloc';
+import { band, basisText, weekBasis, type WeekAlloc } from '../../core/calc/alloc';
+import { settings } from '../../app/state';
 import { LAYER_LABELS, PROJECT_KIND_LABELS, type Allocation, type Member } from '../../core/model/types';
 import { projectName } from '../../app/data';
 import { Chip } from '../../ui/bits';
@@ -63,6 +64,7 @@ export function WeekSheet({ m, w, onClose, onAdd }: { m: Member; w: WeekAlloc; o
           ))}
         </ul>
       )}
+      <p class="faint xs" style={{ margin: 0 }}>100% = a normal week of {basisText(weekBasis(m, settings()))}.</p>
       <p class="small" style={{ margin: 0 }}>Confirmed {pct(w.confirmed)}{w.tentative ? ` · tentative ${pct(w.tentative)}` : ''}{w.plan ? ` · my plan ${pct(w.plan)}` : ''}</p>
     </Sheet>
   );

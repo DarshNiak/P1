@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { addDays, todayISO } from '../../core/dates';
 import { ulid } from '../../core/ids';
 import { weekStartOf } from '../../core/calc/people';
-import { workloadId } from '../../core/calc/alloc';
+import { basisText, weekBasis, workloadId } from '../../core/calc/alloc';
 import { PROJECT_KIND_LABELS, type Allocation, type AllocationLayer, type Project, type ProjectKind, type Scale5, type Workload } from '../../core/model/types';
 import { app, members, run, settings } from '../../app/state';
 import { confirmDialog } from '../../ui/dialog';
@@ -126,6 +126,14 @@ export function AllocationForm({ allocation, memberId, layer, start, onClose }: 
           <NumberField label={f.unit === 'percent' ? '% of their time' : 'Hours per week'} value={f.value} set={v => set('value', v)} min={0} max={f.unit === 'percent' ? 300 : 120} step={f.unit === 'percent' ? 5 : 1} />
           <div class="field"><span class="label">In</span><Seg label="Unit" block value={f.unit} set={v => set('unit', v)} options={[{ value: 'percent', label: '%' }, { value: 'hours', label: 'Hours' }]} /></div>
         </div>
+        {f.unit === 'hours' && f.value !== undefined && f.memberIds.length > 0 && (
+          <ul class="hint basis" aria-label="As a % of their week">
+            {f.memberIds.map(id => members().find(m => m.id === id)).filter(m => !!m).map(m => {
+              const b = weekBasis(m!, settings());
+              return <li key={m!.id}>{f.memberIds.length > 1 ? `${m!.shortName || m!.name}: ` : ''}{f.value} h = <strong>{Math.round((f.value! / b.hours) * 100)}%</strong> of {basisText(b)}</li>;
+            })}
+          </ul>
+        )}
         {!fromSmartsheet && <div class="field"><span class="label">Kind</span><Seg label="Kind" block value={f.layer} set={v => set('layer', v as AllocationLayer)} options={[{ value: 'manual', label: 'Allocated' }, { value: 'plan', label: 'My plan / proposal' }]} />
           <span class="hint">{f.layer === 'plan' ? 'Your proposal: shown hatched, never counted as allocated, never overwritten by an import.' : 'Counts as allocated, like Smartsheet.'}</span></div>}
         {f.layer !== 'plan' && <Seg label="Confidence" block value={f.confidence} set={v => set('confidence', v as 'confirmed' | 'tentative')} options={[{ value: 'confirmed', label: 'Confirmed' }, { value: 'tentative', label: 'Tentative' }]} />}

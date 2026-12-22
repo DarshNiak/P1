@@ -24,7 +24,9 @@ export function TeamSettings() {
   const s = settings();
   const [f, set, setAll] = useForm({ teamName: s.teamName, workingDays: s.workingDays, hoursPerDay: s.hoursPerDay as number | undefined, weekStart: String(s.weekStart), defaultCalendarId: s.defaultCalendarId ?? '', countMeInMetrics: s.countMeInMetrics });
   const [problems, setProblems] = useState<string[]>([]);
-  useEffect(() => { setAll({ teamName: s.teamName, workingDays: s.workingDays, hoursPerDay: s.hoursPerDay, weekStart: String(s.weekStart), defaultCalendarId: s.defaultCalendarId ?? '', countMeInMetrics: s.countMeInMetrics }); }, [s.rev]);
+  // reload the form when the settings change elsewhere (sync, undo), not on first show: that would wipe what was just typed
+  const seen = useRef(s.rev);
+  useEffect(() => { if (seen.current === s.rev) return; seen.current = s.rev; setAll({ teamName: s.teamName, workingDays: s.workingDays, hoursPerDay: s.hoursPerDay, weekStart: String(s.weekStart), defaultCalendarId: s.defaultCalendarId ?? '', countMeInMetrics: s.countMeInMetrics }); }, [s.rev]);
   const dirty = f.teamName !== s.teamName || f.workingDays.join() !== s.workingDays.join() || f.hoursPerDay !== s.hoursPerDay || f.weekStart !== String(s.weekStart) || f.defaultCalendarId !== (s.defaultCalendarId ?? '') || f.countMeInMetrics !== s.countMeInMetrics;
   const save = async (e: Event) => {
     e.preventDefault();
