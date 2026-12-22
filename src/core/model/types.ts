@@ -78,6 +78,8 @@ export interface Member extends BaseRecord {
   holidayCalendarId?: string;
   /** Overrides the team's hours per day */
   hoursPerDay?: number;
+  /** Usual work-from-home weekdays (0 = Sunday … 6 = Saturday), any number */
+  wfhDays?: number[];
   joinedCompanyOn?: ISODate;
   joinedTeamOn?: ISODate;
   sapSince?: ISODate;
@@ -290,6 +292,19 @@ export interface Scenario extends BaseRecord {
   hiddenIds: string[];
   status: 'open' | 'applied';
   appliedOn?: ISODate;
+}
+
+/** A change to someone's usual work-from-home days (dates inclusive): `home` = from home (a swapped-in day or a
+ *  temporary stretch), `office` = in the office on a usual WFH day. A swap is two records with the same `swapId`. */
+export interface WfhChange extends BaseRecord {
+  type: 'wfh';
+  memberId: string;
+  start: ISODate;
+  end: ISODate;
+  mode: 'home' | 'office';
+  kind: 'swap' | 'temporary' | 'office';
+  swapId?: string;
+  note?: string;
 }
 
 export interface ImportBatch extends BaseRecord {
@@ -762,6 +777,7 @@ export interface RecordMap {
   teamIdea: TeamIdea;
   leadAssessment: LeadAssessment;
   scenario: Scenario;
+  wfh: WfhChange;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

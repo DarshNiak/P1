@@ -151,6 +151,54 @@ async function realPlan(d) {
   check(planTxt.includes('  - Client Run: backup Ravi (Basis team)') && planTxt.includes('  - Client Run: backup Test'), `copied plan lists the backups (${JSON.stringify(planTxt.split('\n').slice(0, 7))})`);
   await d.screenshot({ path: path.join(OUT, 'm10-coverage-backups.png'), fullPage: true });
 
+  // ---------- work from home: usual days, a swap for one week, temporary WFH, in the office instead
+  await d.evaluate(() => { location.hash = '#/team'; });
+  await d.locator('main .name').filter({ hasText: /Test Member A$/ }).first().click();
+  await d.getByRole('button', { name: 'Edit', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Usual work-from-home days' }).getByRole('button', { name: 'Thu' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check(await seen(d.getByText(/Work from home:.*Thu/)), 'profile shows the usual WFH day');
+  await d.evaluate(() => { location.hash = '#/leave'; });
+  const wfh = d.locator('section[aria-label="Work from home"]');
+  await wfh.waitFor();
+  check(await wfh.getByRole('button', { name: /Test Member A from home .*18 Feb 2027 \(usual day\)/ }).count() === 1, 'week view: A from home on Thursday');
+  // swap next week's Thursday for Tuesday
+  await wfh.getByRole('button', { name: 'Change WFH' }).click();
+  await sheet.getByLabel('Who').selectOption({ label: 'Test Member A' });
+  await sheet.getByLabel('Instead of (usual WFH day)').fill('2027-02-25');
+  await sheet.getByLabel('Work from home on').fill('2027-02-23');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await d.getByText('Swapped the WFH day').waitFor();
+  await wfh.getByRole('button', { name: 'Next week' }).click();
+  check(await wfh.getByRole('button', { name: /Test Member A from home .*23 Feb 2027 \(swapped\)/ }).count() === 1 && await wfh.getByRole('button', { name: /Test Member A in the office .*25 Feb 2027 instead/ }).count() === 1, 'next week: Tue from home (swapped), Thu in the office');
+  await wfh.getByRole('button', { name: 'Next week' }).click();
+  check(await wfh.getByRole('button', { name: /Test Member A from home .*4 Mar 2027 \(usual day\)/ }).count() === 1, 'the week after: back to Thursday');
+  // a swap across weeks is refused
+  await wfh.getByRole('button', { name: 'Change WFH' }).click();
+  await sheet.getByLabel('Who').selectOption({ label: 'Test Member A' });
+  await sheet.getByLabel('Instead of (usual WFH day)').fill('2027-02-18');
+  await sheet.getByLabel('Work from home on').fill('2027-02-23');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  check(await seen(sheet.getByText('A swap stays in the same week')), 'a swap must stay in its week');
+  // temporary WFH for B instead
+  await sheet.getByLabel('Who').selectOption({ label: 'Test Member B' });
+  await sheet.getByRole('radio', { name: 'Temporary' }).click();
+  await sheet.getByLabel('From').fill('2027-02-17');
+  await sheet.getByLabel('To').fill('2027-02-19');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await d.getByText('Temporary WFH saved').waitFor();
+  await wfh.getByRole('button', { name: 'This week' }).click();
+  check(await wfh.getByRole('button', { name: /Test Member B from home .*\(temporary\)/ }).count() === 3, 'B from home Wed–Fri (temporary)');
+  check(await seen(wfh.getByText(/From home today: .*Test \(temporary\)/)), 'today line: B from home (temporary)');
+  check(await seen(d.locator('table.cal .lv.wfh')), 'team calendar marks WFH days with W');
+  // the swap is listed and can be removed (both halves)
+  await wfh.locator('.list .row').filter({ hasText: 'swap:' }).click();
+  await sheet.getByRole('button', { name: 'Delete' }).click();
+  await d.getByText('WFH change removed').waitFor();
+  check(!(await wfh.locator('.list .row').filter({ hasText: 'swap:' }).count()), 'deleting a swap removes it');
+  await d.screenshot({ path: path.join(OUT, 'm10-wfh.png'), fullPage: true });
+
   // ---------- phone
   const phone = await browser.newContext({ ...devices['iPhone 13'] });
   const p = await phone.newPage();

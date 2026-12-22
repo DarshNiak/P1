@@ -38,6 +38,7 @@ export function coverageTeam(): Member[] {
   return s.countMeInMetrics && m ? [...members(), m] : members();
 }
 export const importBatches = () => app.repo.list('importBatch').slice().sort((a, b) => b.at.localeCompare(a.at));
+export const wfhChanges = () => app.repo.list('wfh');
 export const projectName = (id: string) => app.repo.find('project', id)?.name ?? 'Unknown project';
 
 /** Goals, skills and learning, for the M5 calculations. */

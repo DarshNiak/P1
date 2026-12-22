@@ -4,7 +4,7 @@ import { ulid } from '../../core/ids';
 import { defaultShortName, pickColour } from '../../core/model/validate';
 import { TRACK_LABELS, type Member, type PersonalItem, type RecognitionStyle } from '../../core/model/types';
 import { app, calendars, run, settings } from '../../app/state';
-import { Area, ColourPicker, DateField, Errors, MonthDay, NumberField, Select, Text, joinList, splitList, useForm } from '../../ui/form';
+import { Area, ColourPicker, DateField, Errors, MonthDay, NumberField, Select, Text, WeekdayPicker, joinList, splitList, useForm } from '../../ui/form';
 import { Sheet } from '../../ui/Sheet';
 
 export const TRACK_OPTIONS = [
@@ -30,6 +30,7 @@ export function MemberForm({ member, isMe, onClose, onSaved }: { member?: Member
     location: member?.location ?? '',
     holidayCalendarId: member?.holidayCalendarId ?? (member ? '' : settings().defaultCalendarId ?? ''),
     hoursPerDay: member?.hoursPerDay,
+    wfhDays: member?.wfhDays ?? [] as number[],
     oneOnOneCadenceDays: member?.oneOnOneCadenceDays ?? 14,
     colour: member?.colour ?? pickColour(app.repo.list('member').map(m => m.colour)),
     joinedCompanyOn: member?.joinedCompanyOn,
@@ -61,6 +62,7 @@ export function MemberForm({ member, isMe, onClose, onSaved }: { member?: Member
       location: f.location, holidayCalendarId: f.holidayCalendarId || undefined,
       // the same as the team means "follow the team" (so a later team change applies)
       hoursPerDay: f.hoursPerDay === team.hoursPerDay ? undefined : f.hoursPerDay,
+      wfhDays: f.wfhDays.length ? f.wfhDays : undefined,
       oneOnOneCadenceDays: f.oneOnOneCadenceDays, colour: f.colour,
       joinedCompanyOn: f.joinedCompanyOn, joinedTeamOn: f.joinedTeamOn, sapSince: f.sapSince,
       employeeId: f.employeeId, email: f.email, aliases: splitList(f.aliases), tags: splitList(f.tags),
@@ -104,6 +106,8 @@ export function MemberForm({ member, isMe, onClose, onSaved }: { member?: Member
           <Text label="Location" value={f.location} set={v => set('location', v)} maxLength={80} />
           <Select label="Holiday calendar" value={f.holidayCalendarId} set={v => set('holidayCalendarId', v)}
             options={[{ value: '', label: cals.length ? 'None' : 'No calendars yet (add under Holidays)' }, ...cals.map(c => ({ value: c.id, label: c.name }))]} />
+          <WeekdayPicker label="Usual work-from-home days" value={f.wfhDays} set={v => set('wfhDays', v)} days={team.workingDays}
+            hint="Any number of days. A swap in one week or a temporary stretch: Leave → Work from home." />
           <div class="row2">
             <NumberField label="Hours per day" value={f.hoursPerDay} set={v => set('hoursPerDay', v)} min={1} max={24} step={0.5} placeholder={`Team: ${team.hoursPerDay}`} hint="Leave empty to follow the team setting." />
             {!isMe && !member?.isMe && <NumberField label="1:1 every (days)" value={f.oneOnOneCadenceDays} set={v => set('oneOnOneCadenceDays', v ?? 14)} min={1} max={120} />}

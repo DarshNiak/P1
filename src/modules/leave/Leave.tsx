@@ -11,6 +11,9 @@ import { Card, Chip, Empty, type ChipKind } from '../../ui/bits';
 import { Seg } from '../../ui/form';
 import { Icon } from '../../ui/icons';
 import { LeaveForm } from './LeaveForm';
+import { MemberWfh, WfhCard, homeText } from './Wfh';
+import { wfhOn } from '../../core/calc/wfh';
+import { wfhChanges } from '../../app/data';
 
 const LEVEL: Record<CoverageDay['level'], ChipKind> = { ok: 'ok', amber: 'warn', red: 'risk', off: 'muted' };
 const who = (m: Member) => m.shortName || m.name;
@@ -58,6 +61,7 @@ export function LeavePage() {
         <Card title="Today" action={<CoverageChip d={now} />}>
           {now.level === 'off' ? <p class="muted small">Not a working day.</p>
             : now.away.length ? <p style={{ margin: 0 }}>Out: {outText(now)}</p> : <p class="muted small" style={{ margin: 0 }}>Everyone is in.</p>}
+          {now.level !== 'off' && homeText(team, today) && <p class="small" style={{ margin: 0 }}>From home: {homeText(team, today)}</p>}
           {risky.length > 0 && <p class="small" style={{ margin: 0 }}><span class="flag-overdue">Below the rule</span> in the next 2 weeks: {risky.map(d => formatDate(d.date, { weekday: true, year: false })).join(', ')}. <a href={`#/leave/plan/${risky[0].date}`}>Plan coverage</a></p>}
         </Card>
 
@@ -69,6 +73,8 @@ export function LeavePage() {
           )}
         </Card>
       </div>
+
+      <WfhCard team={team} />
 
       <section class="card">
         <div class="card-h"><h2>Team calendar</h2>
@@ -137,6 +143,7 @@ function MonthGrid({ month, setMonth, team, onLeave, onAdd }: { month: string; s
   const cov = coverageRange(days[0], days[n - 1], team, ctx);
   const shift = (k: number) => { const d = new Date(Date.UTC(y, mo - 1 + k, 1)); setMonth(d.toISOString().slice(0, 7)); };
   const wd = new Set(settings().workingDays);
+  const wfh = wfhChanges();
   return (
     <>
       <div class="card-pad actions" style={{ paddingBottom: 0 }}>
@@ -158,7 +165,8 @@ function MonthGrid({ month, setMonth, team, onLeave, onAdd }: { month: string; s
                   if (a?.why === 'holiday') return <td key={c.date} class={cls}><span class="lv hol" title="Public holiday">H</span></td>;
                   if (a?.leave) return <td key={c.date} class={cls}><button type="button" class={`lv ${a.leave.status === 'planned' ? 'tent' : ''} ${a.leave.kind === 'sick' ? 'sick' : ''}`} aria-label={`${m.name}: ${LEAVE_KIND_LABELS[a.leave.kind]} ${formatDate(c.date)}${a.half ? ', half day' : ''}`} onClick={() => onLeave(a.leave!)}>{a.half ? '½' : 'L'}</button></td>;
                   if (c.level === 'off') return <td key={c.date} class={cls} />;
-                  return <td key={c.date} class={cls}><button type="button" class="lv add" aria-label={`Add leave for ${m.name} on ${formatDate(c.date)}`} onClick={() => onAdd(m.id, c.date)} /></td>;
+                  const home = !a && wfhOn(m, c.date, wfh).home;
+                  return <td key={c.date} class={cls}><button type="button" class={`lv add${home ? ' wfh' : ''}`} aria-label={`${home ? `${m.name} works from home on ${formatDate(c.date)}. ` : ''}Add leave for ${m.name} on ${formatDate(c.date)}`} onClick={() => onAdd(m.id, c.date)}>{home ? 'W' : null}</button></td>;
                 })}
               </tr>
             ))}
@@ -167,7 +175,7 @@ function MonthGrid({ month, setMonth, team, onLeave, onAdd }: { month: string; s
         </table>
       </div>
       <div class="card-pad legend" style={{ paddingTop: 0 }}>
-        <span><span class="lv">L</span> leave</span><span><span class="lv">½</span> half day</span><span><span class="lv tent">L</span> not approved</span><span><span class="lv hol">H</span> public holiday</span>
+        <span><span class="lv">L</span> leave</span><span><span class="lv">½</span> half day</span><span><span class="lv tent">L</span> not approved</span><span><span class="lv hol">H</span> public holiday</span><span><span class="lv add wfh">W</span> from home</span>
         <span><span class="covpct ok">100</span> % at work</span><span><span class="covpct amber">60</span> at the rule</span><span><span class="covpct red">40</span> below</span>
       </div>
     </>
@@ -189,6 +197,7 @@ export function MemberLeave({ m }: { m: Member }) {
         <div><div class="n">{s.ahead}</div><div class="l">days planned</div></div>
         <div><div class="n">{s.lastBreak ? daysBetween(s.lastBreak, today) : '–'}</div><div class="l">days since a break</div></div>
       </div>
+      <MemberWfh m={m} />
       {next.length > 0 && <ul class="list">{next.map(l => (
         <li key={l.id}><button type="button" class="row" onClick={() => setForm({ leave: l })}><div class="grow"><div class="t">{leaveText(l)}</div><div class="s">{LEAVE_KIND_LABELS[l.kind]} · {LEAVE_STATUS_LABELS[l.status]} · {leaveDays(l, m, ctx)} d</div></div></button></li>
       ))}</ul>}
@@ -202,7 +211,8 @@ export function LeaveToday() {
   const team = coverageTeam();
   const today = todayISO();
   const ctx = coverageCtx();
-  if (!team.length || (!ctx.leaves.length && !planPeriods(today, addDays(today, 28), team, ctx).length)) return null;
+  const home = homeText(team, today);
+  if (!team.length || (!ctx.leaves.length && !home && !planPeriods(today, addDays(today, 28), team, ctx).length)) return null;
   const now = coverageDay(today, team, ctx);
   const red = coverageRange(addDays(today, 1), addDays(today, 13), team, ctx).filter(d => d.level === 'red');
   const back = ctx.leaves.filter(l => l.status !== 'cancelled' && l.end >= today && l.start <= addDays(today, 7) && l.start > today);
@@ -212,6 +222,7 @@ export function LeaveToday() {
         <span class="grow">{now.level === 'off' ? 'Not a working day.' : now.away.length ? `Out today: ${outText(now)}` : 'Everyone is in today.'}</span>
         <CoverageChip d={now} />
       </div>
+      {now.level !== 'off' && home && <p class="small" style={{ margin: 0 }}>From home today: {home}</p>}
       {back.length > 0 && <p class="small muted" style={{ margin: 0 }}>This week: {back.map(l => `${memberById(l.memberId)?.shortName ?? '?'} from ${formatDate(l.start, { weekday: true, year: false })}`).join(', ')}</p>}
       {red.length > 0 && <p class="small" style={{ margin: 0 }}><span class="flag-overdue">Below the rule:</span> {red.map(d => formatDate(d.date, { weekday: true, year: false })).join(', ')}</p>}
     </Card>

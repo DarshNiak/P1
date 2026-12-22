@@ -10,6 +10,7 @@ import { app, run, settings } from '../../app/state';
 import { Avatar, Card, Chip, Empty } from '../../ui/bits';
 import { Icon } from '../../ui/icons';
 import { CoverageChip, outText, rangeText } from './Leave';
+import { homeText } from './Wfh';
 
 /** The period that starts on this date: a peak, a bridge day, else the red stretch (or two weeks) from it. */
 function findPeriod(start: string, end?: string, leaveId?: string): PlanPeriod {
@@ -144,7 +145,7 @@ export function PlanPage({ params }: { params: Record<string, string> }) {
                   <b class="grow">{formatDate(d.date, { weekday: true, year: false })}{d.date === today ? ' · today' : ''}</b>
                   <CoverageChip d={d} />
                 </div>
-                <div class="small muted">{d.away.length ? `Out: ${outText(d)}` : 'Everyone expected in'}{d.projectGaps.length ? <> · <span class="flag-overdue">nobody for {d.projectGaps.map(p => p.name).join(', ')}</span></> : null}</div>
+                <div class="small muted">{homeText(coverageTeam(), d.date) ? `From home: ${homeText(coverageTeam(), d.date)} · ` : ''}{d.away.length ? `Out: ${outText(d)}` : 'Everyone expected in'}{d.projectGaps.length ? <> · <span class="flag-overdue">nobody for {d.projectGaps.map(p => p.name).join(', ')}</span></> : null}</div>
                 <People label={`On duty ${formatDate(d.date, { weekday: true, year: false })}`} candidates={present(d)} known={known}
                   memberIds={d.duty?.memberIds ?? []} others={d.duty?.others ?? []} onChange={(ids, o) => setDuty(d.date, ids, o)} />
                 {d.projectsOut.length > 0 && (

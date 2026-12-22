@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, WfhChange, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -61,6 +61,7 @@ export function normaliseMember(r: Partial<Member>): Fields<Member> {
     location: optStr(r.location, 80),
     holidayCalendarId: optStr(r.holidayCalendarId, 40),
     hoursPerDay: Number.isFinite(hpd) && hpd > 0 ? hpd : undefined,
+    wfhDays: Array.isArray(r.wfhDays) && r.wfhDays.length ? [...new Set(r.wfhDays.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : undefined,
     joinedCompanyOn: optDate(r.joinedCompanyOn),
     joinedTeamOn: optDate(r.joinedTeamOn),
     sapSince: optDate(r.sapSince),
@@ -318,6 +319,19 @@ export function normaliseAllocation(r: Partial<Allocation>): Fields<Allocation> 
     confidence: r.confidence === 'tentative' ? 'tentative' : 'confirmed',
     batchId: optStr(r.batchId, 64), role: optStr(r.role, 80), note: optStr(r.note, 500), scenarioId: optStr(r.scenarioId, 64),
   };
+}
+export function normaliseWfh(r: Partial<WfhChange>): Fields<WfhChange> {
+  const start = optDate(r.start) ?? '';
+  return { memberId: str(r.memberId, 64), start, end: optDate(r.end) ?? start, mode: r.mode === 'office' ? 'office' : 'home',
+    kind: oneOf(r.kind, ['swap', 'temporary', 'office'] as const, 'temporary'), swapId: optStr(r.swapId, 64), note: optStr(r.note, 300) };
+}
+export function validateWfh(w: Fields<WfhChange>): string[] {
+  const e: string[] = [];
+  if (!w.memberId) e.push('Pick who.');
+  if (!w.start) e.push('Pick the date.');
+  else if (w.end < w.start) e.push('The last day cannot be before the first.');
+  else if (daysBetweenISO(w.start, w.end) > 366) e.push('Longer than a year: change their usual days instead.');
+  return e;
 }
 export function normaliseScenario(r: Partial<Scenario>): Fields<Scenario> {
   return { name: str(r.name, 120), note: optStr(r.note, 2000), hiddenIds: ids(r.hiddenIds, 2000), status: r.status === 'applied' ? 'applied' : 'open', appliedOn: optDate(r.appliedOn) };
@@ -694,6 +708,7 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'reminder': { const f = normaliseReminder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReminder(f) }; }
     case 'aiExchange': { const f = normaliseAiExchange(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiExchange(f) }; }
     case 'aiSuggestion': { const f = normaliseAiSuggestion(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiSuggestion(f) }; }
+    case 'wfh': { const f = normaliseWfh(r); return { record: { ...base, ...f } as AnyRecord, errors: validateWfh(f) }; }
     case 'scenario': { const f = normaliseScenario(r); return { record: { ...base, ...f } as AnyRecord, errors: validateScenario(f) }; }
     case 'teamEvent': { const f = normaliseTeamEvent(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamEvent(f) }; }
     case 'buddyPair': { const f = normaliseBuddyPair(r); return { record: { ...base, ...f } as AnyRecord, errors: validateBuddyPair(f) }; }

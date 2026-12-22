@@ -85,18 +85,20 @@ export function Seg<T extends string | number>({ value, set, options, label, blo
   );
 }
 
-export function WeekdayPicker({ value, set, label }: { value: number[]; set: (v: number[]) => void; label: string }) {
-  const order = [1, 2, 3, 4, 5, 6, 0];
+export function WeekdayPicker({ value, set, label, hint, days }: { value: number[]; set: (v: number[]) => void; label: string; hint?: string; days?: number[] }) {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter(d => !days || days.includes(d));
+  const id = 'wd-' + label.toLowerCase().replace(/[^a-z]+/g, '-');
   return (
     <div class="field">
-      <span class="label" id="wd-label">{label}</span>
-      <div class="toggle-chips" role="group" aria-labelledby="wd-label">
+      <span class="label" id={id}>{label}</span>
+      <div class="toggle-chips" role="group" aria-labelledby={id}>
         {order.map(d => {
           const on = value.includes(d);
           return <button key={d} type="button" aria-pressed={on} class={on ? 'on' : ''}
             onClick={() => set(on ? value.filter(x => x !== d) : [...value, d].sort())}>{WEEKDAYS_SHORT[d]}</button>;
         })}
       </div>
+      {hint && <span class="hint">{hint}</span>}
     </div>
   );
 }
