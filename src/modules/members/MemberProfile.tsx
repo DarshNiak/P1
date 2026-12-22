@@ -58,6 +58,7 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
           </div>
           <div class="actions">
             <button class="btn" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>
+            {!m.isMe && <a class="btn" href={`#/reports/new/year/${m.id}`}><Icon name="file" />Year in review</a>}
             {!m.isMe && (archived
               ? <><button class="btn" onClick={restore}><Icon name="restore" />Restore</button><button class="btn danger" onClick={purge}><Icon name="trash" />Delete</button></>
               : <button class="btn" onClick={archive}><Icon name="archive" />Archive</button>)}

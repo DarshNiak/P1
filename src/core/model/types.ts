@@ -191,6 +191,8 @@ export interface OpenPoint extends BaseRecord {
   followedUpOn?: ISODate;
   closedOn?: ISODate;
   resolution?: string;
+  /** Show under "Risks & asks" in the weekly/monthly report (REP-03) */
+  inReport?: boolean;
 }
 
 /** A free note about one or more members; "for next 1:1" puts it on that member's 1:1 agenda (ONE-11). */
@@ -530,6 +532,46 @@ export const READINESS_ITEMS: { id: ReadinessItemId; label: string; weight: numb
   { id: 'availability', label: 'Availability visible in the staffing tool', weight: 10 },
 ];
 
+// ---- M7: reports (PRD §6.18)
+export type ReportKind = 'weekly' | 'monthly' | 'yearInReview';
+export const REPORT_KIND_LABELS: Record<ReportKind, string> = { weekly: 'Weekly report', monthly: 'Monthly report', yearInReview: 'Year in review' };
+export interface ReportKpi { label: string; value: string; num?: number; /** change vs the previous period, same unit */ delta?: number; unit?: '%' | ''; spark?: number[]; sub?: string }
+export interface ReportStaffRow {
+  memberId: string; name: string; projects: { name: string; pct: number }[]; pct: number;
+  status: 'on project' | 'partial' | 'bench'; benchWeeks?: number; readiness?: number; load?: 'light' | 'normal' | 'high';
+}
+/** Everything the one-pager shows, frozen when generated (REP-05): later edits to the data do not change it. */
+export interface ReportSnapshot {
+  team: string;
+  periodLabel: string;
+  preparedBy?: string;
+  generatedAt: string;
+  kpis: ReportKpi[];
+  staffing: ReportStaffRow[];
+  learning: { hours: number; itemsDone: number; certs: string[]; levelMoves: string[] };
+  goals?: { name: string; onTrack: number; atRisk: number; offTrack: number; key?: string }[];
+  pipeline?: { byStatus: { status: string; count: number }[]; expected: number; benchTrend: number[]; benchLabels: string[] };
+  people?: { leave: string[]; coverage: string[] };
+  /** Suggestions the narrative starts from */
+  suggest: { highlights: string[]; risks: string[]; asks: string[]; nextFocus: string[] };
+  /** Year in review (one member) */
+  year?: { name: string; wins: string[]; goalsAchieved: string[]; goalsActive: string[]; skills: string[]; learningHours: number; itemsDone: string[]; certs: string[]; projects: string[] };
+}
+export interface ReportNarrative { headline?: string; highlights: string[]; risks: string[]; asks: string[]; nextFocus: string[] }
+export interface Report extends BaseRecord {
+  type: 'report';
+  kind: ReportKind;
+  periodStart: ISODate;
+  periodEnd: ISODate;
+  memberId?: string;
+  snapshot: ReportSnapshot;
+  narrative: ReportNarrative;
+  status: 'draft' | 'final';
+  sentOn?: ISODate;
+  /** Show workload as load bands (never stress scores) */
+  showLoad?: boolean;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -555,6 +597,7 @@ export interface RecordMap {
   learningItem: LearningItem;
   learningLog: LearningLog;
   opportunity: Opportunity;
+  report: Report;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

@@ -11,6 +11,7 @@ import { COVERAGE_HORIZON_DAYS, NO_LEAVE_DAYS, REST_KINDS, coverageRange, covera
 import { activeGoals, goalView, goalsOf } from './goals';
 import { stalled } from './learning';
 import { BENCH_RAISE_WEEKS, RAISED_DAYS, demandSupply, isLikelyOpp, lastRaised, needCandidates, readiness } from './pipeline';
+import { hasReport, monthDue, monthStart, addMonths } from './report';
 import { dueDates, dueLabel, dueSummary, lastDue, timesheetHour } from './timesheets';
 
 export type NudgePriority = 'now' | 'week' | 'fyi';
@@ -381,6 +382,28 @@ RULES.push(
           key: `R13:${l.skill.id}:${d.today.slice(0, 7)}`, rule: 'R13', priority: 'week' as const, title: `Plan learning for ${l.skill.name}`,
           why: `Needed by ${l.likely} likely opportunities (${l.opportunities.filter(isLikelyOpp).map(o => o.name).join(', ')}); ${l.supply === 0 ? 'nobody' : 'only 1 person'} at Independent or above.`,
           memberIds: [], actions: [{ label: 'Demand vs supply', href: '#/pipeline/demand' }, { label: 'Skills', href: '#/skills' }] }));
+    },
+  },
+  {
+    id: 'R17', label: 'Report due',
+    run: d => {
+      if (!d.reports) return [];
+      const out: Nudge[] = [];
+      const wd = weekday(d.today);
+      const ws = weekStartOf(d.today, d.settings.weekStart);
+      // weekly: from Friday 16:00 until the week ends
+      if ((wd === 5 && d.hour >= 16) || wd === 6 || wd === 0) {
+        if (!hasReport(d.reports, 'weekly', ws)) out.push({ key: `R17:w:${ws}`, rule: 'R17', priority: 'now', title: 'Generate and send the weekly report',
+          why: 'Due Friday 16:00. It takes about 3 minutes: the numbers are filled in, you add the story.', memberIds: [], actions: [{ label: 'Weekly report', href: '#/reports/new/weekly' }] });
+      }
+      // monthly: from the last working day 16:00, and in the first days of the next month for the month before
+      const due = monthDue(d.today, d);
+      const thisMonth = monthStart(d.today), lastMonth = addMonths(thisMonth, -1);
+      const target = (d.today > due || (d.today === due && d.hour >= 16)) ? thisMonth : daysBetween(thisMonth, d.today) < 5 ? lastMonth : undefined;
+      if (target && !hasReport(d.reports, 'monthly', target)) out.push({ key: `R17:m:${target}`, rule: 'R17', priority: 'now', title: 'Generate and send the monthly report',
+        why: `${target === thisMonth ? 'Due today' : 'Last month\'s report is not done yet'}: numbers with the change vs last month are filled in.`, memberIds: [],
+        actions: [{ label: 'Monthly report', href: `#/reports/new/monthly/${target}` }] });
+      return out;
     },
   },
 );

@@ -67,7 +67,19 @@ shows who is on the bench, for how long, their readiness, what is missing and ma
 manager* (a concrete manager point; the person becomes a candidate). Demand vs supply shows which skills open
 opportunities need against people at level 3+. Nudges: raise bench staffing (R03), opportunity without a candidate
 (R11), skill in demand with few people ready (R13). The manager prep pack lists staffing asks and pipeline questions.
-Next: M7 (reports).
+
+**M7 (reports) built, v0.8.0.** Weekly report (week number and dates, prepared by) and monthly report, generated from
+your data: four number tiles (billable utilization, on bench with the longest bench, timesheets on time, wins; the
+monthly one with the change vs last month and a 6-month line), staffing per person (projects, allocation, on project /
+partial / bench with weeks and readiness), learning, goals progress, pipeline, leave and coverage next month. You add
+the story: a headline and at most 3 highlights, risks, asks and focus lines, started from wins marked for the report,
+open points ticked "Show under Risks & asks in the report" (manager points become asks), computed risks (coverage,
+overload, roll-offs, opportunities without a candidate) and your nudges. Save as draft, or as final to freeze numbers
+and text; mark as sent. Print / Save as PDF fits one A4 page; *Copy for email* pastes formatted into Outlook or Gmail
+(plain text as fallback); *Share* on the phone. Workload only as load bands if you tick it; stress scores and personal
+notes are never in a report. Year in review per person for any dates (wins, goals, skills grown, learning,
+certifications, projects), from the profile. Nudge: report due Friday 16:00 / last working day (R17).
+Next: M8 (AI Exchange & path ahead).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

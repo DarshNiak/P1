@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { addDays, todayISO } from '../../core/dates';
 import { AUDIENCE_LABELS, POINT_STATUS_LABELS, type OpenPoint, type PointAudience, type PointOwner, type PointStatus } from '../../core/model/types';
 import { app, members, run, stakeholders } from '../../app/state';
-import { Area, DateField, Errors, Seg, Select, Text, useForm } from '../../ui/form';
+import { Area, DateField, Errors, Seg, Select, Text, useForm, Check } from '../../ui/form';
 import { MemberPicker } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
 import { confirmDialog } from '../../ui/dialog';
@@ -28,6 +28,7 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
     priority: point?.priority ?? 'normal',
     status: (point?.status ?? 'open') as PointStatus,
     resolution: point?.resolution ?? '',
+    inReport: point?.inReport ?? false,
   });
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,7 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
     const closing = (f.status === 'done' || f.status === 'dropped') && !(point && (point.status === 'done' || point.status === 'dropped'));
     const fields: Partial<OpenPoint> = {
       title: f.title, detail: f.detail, owner: keyOwner(f.owner), audience: f.audience, memberIds: f.memberIds, due: f.due,
-      priority: f.priority, status: f.status, resolution: f.resolution,
+      priority: f.priority, status: f.status, resolution: f.resolution, inReport: f.inReport,
       closedOn: f.status === 'done' || f.status === 'dropped' ? (closing ? today : point?.closedOn ?? today) : undefined,
       source: point?.source ?? defaults?.source ?? 'self', sourceId: point?.sourceId ?? defaults?.sourceId,
     };
@@ -87,6 +88,7 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
         <div class="field"><span class="label">Priority</span>
           <Seg label="Priority" block value={f.priority} set={v => set('priority', v)} options={[{ value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }]} />
         </div>
+        <Check checked={f.inReport} set={v => set('inReport', v)}>Show under "Risks & asks" in the report</Check>
         {point && (
           <div class="field"><span class="label">Status</span>
             <Seg label="Status" block value={f.status} set={v => set('status', v)} options={(Object.keys(POINT_STATUS_LABELS) as PointStatus[]).map(s => ({ value: s, label: POINT_STATUS_LABELS[s] }))} />
