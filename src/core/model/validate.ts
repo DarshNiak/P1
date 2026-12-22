@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -563,6 +563,57 @@ export function validateReport(r: Fields<Report>): string[] {
   return e;
 }
 
+// ---------------- M8
+const TEAM_METRICS = ['bench-headcount', 'billable-util', 'skill-strength', 'wins-per-member-month', 'certified-members', 'timesheet-compliance', 'overload-share', 'reports-sent', 'learning-hours', 'manual'] as const;
+const finite = (v: unknown): number | undefined => { const n = Number(v); return v !== '' && v !== null && v !== undefined && Number.isFinite(n) ? n : undefined; };
+export function normaliseObjective(r: Partial<Objective>): Fields<Objective> {
+  const krs = (Array.isArray(r.keyResults) ? r.keyResults : []).slice(0, 6).map((k: any, i): TeamKeyResult => ({
+    id: str(k?.id, 40) || `k${i + 1}`, metric: oneOf(k?.metric, TEAM_METRICS, 'manual'), label: str(k?.label, 200),
+    target: finite(k?.target) ?? 0, direction: k?.direction === 'down' ? 'down' : 'up', baseline: finite(k?.baseline), current: finite(k?.current),
+    skillId: optStr(k?.skillId, 64),
+  }));
+  const y = Math.round(Number(r.year));
+  return {
+    code: optStr(r.code, 8), title: str(r.title, 200), why: optStr(r.why, 1000), year: y >= 2020 && y <= 2100 ? y : new Date().getFullYear(),
+    keyResults: krs, status: oneOf(r.status, ['active', 'achieved', 'dropped'] as const, 'active'),
+  };
+}
+export function validateObjective(o: Fields<Objective>): string[] {
+  const e: string[] = [];
+  if (!o.title) e.push('Name the objective.');
+  if (!o.keyResults.length) e.push('Add at least one key result.');
+  if (o.keyResults.some(k => k.metric === 'skill-strength' && !k.skillId)) e.push('Pick the skill for the key result.');
+  return e;
+}
+export function normaliseReminder(r: Partial<Reminder>): Fields<Reminder> {
+  return { title: str(r.title, 200), why: optStr(r.why, 1000), on: optDate(r.on) ?? '', memberIds: ids(r.memberIds, 30), doneOn: optDate(r.doneOn) };
+}
+export const validateReminder = (r: Fields<Reminder>) => [...(r.title ? [] : ['What is the reminder about?']), ...(r.on ? [] : ['Pick a date.'])];
+
+/** JSON-safe plain data, capped in size (AI payloads, forecasts) */
+function plain<T>(v: unknown, maxChars: number, dflt: T): T {
+  if (v === undefined || v === null) return dflt;
+  try { const s = JSON.stringify(v); return s && s.length <= maxChars ? JSON.parse(s) as T : dflt; } catch { return dflt; }
+}
+const AI_KIND_LIST = ['goal.create', 'goal.keyResult.update', 'learning.create', 'learningPath.create', 'skill.target', 'openPoint.create', 'nudge.create', 'pipeline.candidate', 'teamEvent.create', 'report.narrative', 'lead.tip', 'forecast'] as const;
+export function normaliseAiExchange(r: Partial<AiExchange>): Fields<AiExchange> {
+  return {
+    direction: r.direction === 'import' ? 'import' : 'export', exportId: str(r.exportId, 64), options: plain(r.options, 4000, undefined),
+    pseudonyms: plain(r.pseudonyms, 200_000, undefined), counts: plain(r.counts, 4000, {}), fileName: optStr(r.fileName, 200), summary: optStr(r.summary, 2000),
+    forecasts: plain(r.forecasts, 100_000, undefined), risks: plain(r.risks, 50_000, undefined), leadCoaching: plain(r.leadCoaching, 50_000, undefined),
+    warnings: plain(r.warnings, 10_000, undefined),
+  };
+}
+export const validateAiExchange = (x: Fields<AiExchange>) => (x.exportId ? [] : ['The exchange has no export id.']);
+export function normaliseAiSuggestion(r: Partial<AiSuggestion>): Fields<AiSuggestion> {
+  return {
+    exchangeId: str(r.exchangeId, 64), kind: oneOf(r.kind, AI_KIND_LIST, 'lead.tip'), subjectRef: optStr(r.subjectRef, 64), title: str(r.title, 300),
+    rationale: str(r.rationale, 2000), payload: plain(r.payload, 50_000, {}), priority: oneOf(r.priority, ['high', 'medium', 'low'] as const, 'medium'),
+    status: oneOf(r.status, ['new', 'accepted', 'edited', 'dismissed'] as const, 'new'), applied: plain(r.applied, 200_000, undefined), decidedOn: optDate(r.decidedOn),
+  };
+}
+export const validateAiSuggestion = (x: Fields<AiSuggestion>) => (x.title ? [] : ['The suggestion has no title.']);
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -591,6 +642,10 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'learningItem': { const f = normaliseLearningItem(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningItem(f) }; }
     case 'learningLog': { const f = normaliseLearningLog(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningLog(f) }; }
     case 'opportunity': { const f = normaliseOpportunity(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOpportunity(f) }; }
+    case 'objective': { const f = normaliseObjective(r); return { record: { ...base, ...f } as AnyRecord, errors: validateObjective(f) }; }
+    case 'reminder': { const f = normaliseReminder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReminder(f) }; }
+    case 'aiExchange': { const f = normaliseAiExchange(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiExchange(f) }; }
+    case 'aiSuggestion': { const f = normaliseAiSuggestion(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiSuggestion(f) }; }
     case 'report': { const f = normaliseReport(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReport(f) }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };

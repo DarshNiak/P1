@@ -9,6 +9,8 @@ import type { LeadReflection } from '../../core/model/types';
 import { copyText } from '../../app/clipboard';
 import { teamData } from '../../app/data';
 import { isFull } from '../../app/prefs';
+import { latestImport } from '../../core/ai/insights';
+import { LeadTips } from '../ai/Ai';
 import { go } from '../../app/router';
 import { app, run } from '../../app/state';
 import { Card, Empty } from '../../ui/bits';
@@ -77,6 +79,16 @@ export function MindsetCard({ d }: { d: TeamData }) {
   );
 }
 
+/** Coaching tips from the latest AI answer and lead tips you kept (FWD-04, AIX-06 lead.tip) */
+function AiTipsCard() {
+  const x = latestImport(app.repo.list('aiExchange'));
+  const kept = app.repo.list('aiSuggestion').filter(s => s.kind === 'lead.tip' && (s.status === 'accepted' || s.status === 'edited') && s.exchangeId === x?.id)
+    .map(s => ({ title: s.title, why: s.rationale || undefined, tryThisWeek: (s.payload as { tryThisWeek?: string }).tryThisWeek }));
+  const list = [...kept, ...(x?.leadCoaching ?? [])];
+  if (!x || !list.length) return null;
+  return <Card title="AI coaching tips" action={<span class="faint xs">AI suggestion, {formatDate(x.createdAt.slice(0, 10), { year: false })}</span>}><LeadTips list={list} /></Card>;
+}
+
 export function LeadHome() {
   const d = teamData();
   const ws = thisWeek(d);
@@ -103,6 +115,7 @@ export function LeadHome() {
           </Card>
         </div>
       </div>
+      <AiTipsCard />
       <Card title="Playbook">
         <ul class="list">
           {PLAYBOOK.map(p => <li key={p.id}><a class="row" href={`#/lead/playbook/${p.id}`}><Icon name="book" /><div class="grow"><div class="t">{p.title}</div>{isFull() && <div class="s">{p.why}</div>}</div><Icon name="chevron-right" class="chev" /></a></li>)}

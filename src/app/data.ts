@@ -77,5 +77,7 @@ export function teamData(now = new Date()): TeamData {
     growth: growthCtx(),
     pipeline: { opportunities: app.repo.list('opportunity'), skills: app.repo.list('skill') },
     reports: app.repo.list('report'),
+    objectives: app.repo.list('objective'),
+    reminders: app.repo.list('reminder'),
   };
 }

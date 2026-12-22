@@ -572,6 +572,84 @@ export interface Report extends BaseRecord {
   showLoad?: boolean;
 }
 
+// ---- M8: year plan (PRD §6.16 FWD-01, GOL-07) and AI Exchange (§6.19)
+/** Team metrics a team objective's key result can read from the data (§1.3, §11) */
+export type TeamMetric = 'bench-headcount' | 'billable-util' | 'skill-strength' | 'wins-per-member-month' | 'certified-members'
+  | 'timesheet-compliance' | 'overload-share' | 'reports-sent' | 'learning-hours' | 'manual';
+export const TEAM_METRIC_LABELS: Record<TeamMetric, string> = {
+  'bench-headcount': 'People on the bench (this week)', 'billable-util': 'Billable utilization % (this month)',
+  'skill-strength': 'People at level 3+ in a skill', 'wins-per-member-month': 'Wins per person per month (this year)',
+  'certified-members': 'People with a certification passed', 'timesheet-compliance': 'Timesheets on time % (this year)',
+  'overload-share': 'Weeks over 110 % load, % of person-weeks (this year)', 'reports-sent': 'Weekly reports sent (this year)',
+  'learning-hours': 'Team learning hours (this year)', manual: 'Typed in by hand',
+};
+export interface TeamKeyResult { id: string; metric: TeamMetric; label: string; target: number; direction: 'up' | 'down'; baseline?: number; current?: number; skillId?: string }
+export interface Objective extends BaseRecord {
+  type: 'objective';
+  /** e.g. "O1" */
+  code?: string;
+  title: string;
+  why?: string;
+  year: number;
+  keyResults: TeamKeyResult[];
+  status: 'active' | 'achieved' | 'dropped';
+}
+
+/** A one-off reminder (AI nudge.create / teamEvent.create until team events arrive): shown on Today from its date. */
+export interface Reminder extends BaseRecord {
+  type: 'reminder';
+  title: string;
+  why?: string;
+  on: ISODate;
+  memberIds: string[];
+  doneOn?: ISODate;
+}
+
+export type AiPurpose = 'full review' | 'learning paths' | 'staffing plan' | 'goals' | 'team building' | 'lead coaching' | 'report narrative';
+export const AI_PURPOSES: AiPurpose[] = ['full review', 'learning paths', 'staffing plan', 'goals', 'team building', 'lead coaching', 'report narrative'];
+export interface AiPackOptions { scope: 'team' | 'members' | 'me'; memberIds?: string[]; horizonWeeks: number; pseudonymise: boolean; freeText: boolean; purpose: AiPurpose }
+export type AiKind = 'goal.create' | 'goal.keyResult.update' | 'learning.create' | 'learningPath.create' | 'skill.target' | 'openPoint.create'
+  | 'nudge.create' | 'pipeline.candidate' | 'teamEvent.create' | 'report.narrative' | 'lead.tip' | 'forecast';
+export const AI_KINDS: AiKind[] = ['goal.create', 'goal.keyResult.update', 'learning.create', 'learningPath.create', 'skill.target', 'openPoint.create',
+  'nudge.create', 'pipeline.candidate', 'teamEvent.create', 'report.narrative', 'lead.tip', 'forecast'];
+export const AI_KIND_LABELS: Record<AiKind, string> = {
+  'goal.create': 'New goal', 'goal.keyResult.update': 'Key result update', 'learning.create': 'Learning item', 'learningPath.create': 'Learning path',
+  'skill.target': 'Skill target', 'openPoint.create': 'Open point', 'nudge.create': 'Reminder', 'pipeline.candidate': 'Candidate for an opportunity',
+  'teamEvent.create': 'Team event', 'report.narrative': 'Report text', 'lead.tip': 'Lead tip', forecast: 'Forecast',
+};
+export interface AiForecast { kind: string; personRef?: string; memberId?: string; horizon?: string; items: { title?: string; eta?: string; expected?: string; confidence?: string; why?: string; memberId?: string }[] }
+export interface AiExchange extends BaseRecord {
+  type: 'aiExchange';
+  direction: 'export' | 'import';
+  exportId: string;
+  options?: AiPackOptions;
+  /** export: code → record id (P1 → member id …); stays in the app */
+  pseudonyms?: Record<string, string>;
+  counts: Record<string, number>;
+  // import
+  fileName?: string;
+  summary?: string;
+  forecasts?: AiForecast[];
+  risks?: { title: string; memberId?: string; severity?: string; mitigation?: string }[];
+  leadCoaching?: { title: string; why?: string; tryThisWeek?: string }[];
+  warnings?: string[];
+}
+export interface AiApplied { created: { type: RecordType; id: string }[]; before: { type: RecordType; id: string; next: Record<string, unknown> }[] }
+export interface AiSuggestion extends BaseRecord {
+  type: 'aiSuggestion';
+  exchangeId: string;
+  kind: AiKind;
+  /** member id (mapped back from the P-code) */
+  subjectRef?: string;
+  title: string;
+  rationale: string;
+  payload: Record<string, unknown>;
+  priority: 'high' | 'medium' | 'low';
+  status: 'new' | 'accepted' | 'edited' | 'dismissed';
+  applied?: AiApplied;
+  decidedOn?: ISODate;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -598,6 +676,10 @@ export interface RecordMap {
   learningLog: LearningLog;
   opportunity: Opportunity;
   report: Report;
+  objective: Objective;
+  reminder: Reminder;
+  aiExchange: AiExchange;
+  aiSuggestion: AiSuggestion;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

@@ -385,6 +385,14 @@ RULES.push(
     },
   },
   {
+    id: 'R26', label: 'Reminder',
+    run: d => (d.reminders ?? []).filter(r => !r.doneOn && r.on <= d.today).map(r => ({
+      key: `R26:${r.id}`, rule: 'R26', priority: 'now', title: r.title,
+      why: r.why || `Reminder for ${r.on === d.today ? 'today' : r.on}.`, memberIds: r.memberIds,
+      actions: [{ label: 'Done', href: `#/plan/reminder/${r.id}/done` }],
+    }) as Nudge),
+  },
+  {
     id: 'R17', label: 'Report due',
     run: d => {
       if (!d.reports) return [];

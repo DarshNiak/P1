@@ -79,7 +79,23 @@ and text; mark as sent. Print / Save as PDF fits one A4 page; *Copy for email* p
 (plain text as fallback); *Share* on the phone. Workload only as load bands if you tick it; stress scores and personal
 notes are never in a report. Year in review per person for any dates (wins, goals, skills grown, learning,
 certifications, projects), from the profile. Nudge: report due Friday 16:00 / last working day (R17).
-Next: M8 (AI Exchange & path ahead).
+
+**M8 (AI Exchange & path ahead) built, v0.9.0.** *Path ahead*: the year plan with team objectives whose key results
+are read from your data (bench, billable utilization, people at level 3+ in a skill, wins per person per month,
+certified people, timesheets on time, overloaded weeks, weekly reports sent, learning hours, or typed in), with a
+monthly trend; the 2027 set from the PRD loads with one tap and is yours to edit. The roadmap shows Q1–Q4 per person
+(learning-path ETAs, certification dates, goal due dates, possible project starts by probability, roll-offs; one person
+at a time on the phone). Forecasts without AI: bench and free hours for 12 weeks (confirmed and counting tentative
+work), expected staffing from the pipeline, learning-path finish dates and goal finish at the current pace.
+*AI Exchange*: export a pack for an AI assistant such as Claude (purpose, who, horizon; names replaced by codes and
+clients left out by default, free text off by default), copy the prompt, then import the AI's answer as a file or
+pasted text. The answer is checked (format, version, which export it belongs to, allowed kinds, known people, skills,
+goals and opportunities), codes are turned back into names, and each suggestion waits in the AI Inbox: Accept, Edit &
+accept, Dismiss, keep all tips and reminders, and undo everything kept from one answer. Accepted suggestions become
+normal goals, learning items and paths, skill targets, open points, reminders on Today, candidates, check-ins or
+draft-report text. AI forecasts appear next to the computed ones and coaching tips on the Lead page, labelled
+"AI suggestion" with the date. History of exports and imports.
+Next: M9 (team & polish).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).
