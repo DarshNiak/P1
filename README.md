@@ -120,6 +120,10 @@ the same item was changed on two devices, changes to different fields (even insi
 results) are merged by themselves; only the same field changed on both sides goes to *To review*, which now names it.
 
 
+**Future (not built yet, see PRD §16.1):** Smartsheet API through a small proxy (needs company OK for an API token),
+calendar sync and OneDrive / Google Drive backups (need a Microsoft / Google sign-in), sharing a read-only report or
+member self-check-ins, and archiving old years once the data passes ~10 years.
+
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).
   It opens full screen and the browser keeps your data.
