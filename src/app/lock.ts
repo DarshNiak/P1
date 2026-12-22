@@ -4,9 +4,10 @@ import { signal } from '@preact/signals';
 import { deriveBits, randomBytes, toBase64, fromBase64 } from '../core/crypto/crypto';
 import { app } from './state';
 import { wide } from './prefs';
+import { bioCheck, enrolBio, isIOS, type BioConfig } from './bio';
 
 /** len: digits in the PIN, so the lock screen opens as soon as that many are typed (older locks learn it on the next unlock). */
-export interface LockConfig { salt: string; hash: string; iter: number; idleMin: number; len?: number }
+export interface LockConfig { salt: string; hash: string; iter: number; idleMin: number; len?: number; /** Face ID (iPhone/iPad only) */ bio?: BioConfig }
 const KEY = 'lock';
 const ITER = 100_000;
 
@@ -31,7 +32,7 @@ export async function initLock(): Promise<void> {
 export async function setPin(pin: string, idleMin = lockConfig.value?.idleMin ?? defaultIdleMin()): Promise<void> {
   if (!validPin(pin)) throw new Error('Use 4 to 6 digits.');
   const salt = randomBytes(16);
-  const cfg: LockConfig = { salt: toBase64(salt), hash: await hashPin(pin, salt, ITER), iter: ITER, idleMin, len: pin.length };
+  const cfg: LockConfig = { salt: toBase64(salt), hash: await hashPin(pin, salt, ITER), iter: ITER, idleMin, len: pin.length, bio: lockConfig.value?.bio };
   await app.backend.setMeta(KEY, cfg);
   lockConfig.value = cfg;
 }
@@ -59,6 +60,32 @@ export async function tryUnlock(pin: string): Promise<boolean> {
     if (cfg.len !== pin.length) { const next = { ...cfg, len: pin.length }; await app.backend.setMeta(KEY, next); lockConfig.value = next; }
   }
   else failures.value++;
+  return ok;
+}
+
+async function saveCfg(next: LockConfig) { await app.backend.setMeta(KEY, next); lockConfig.value = next; }
+
+/** Face ID is on for this device (and this is an iPhone or iPad). */
+export const bioOn = () => !!lockConfig.value?.bio && isIOS();
+
+export async function turnOnBio(): Promise<void> {
+  const cfg = lockConfig.value;
+  if (!cfg) throw new Error('Set a PIN first.');
+  const bio = await enrolBio();
+  await saveCfg({ ...lockConfig.value!, bio });
+}
+export async function turnOffBio(): Promise<void> {
+  const cfg = lockConfig.value;
+  if (cfg?.bio) { const { bio, ...rest } = cfg; await saveCfg(rest); }
+}
+
+/** Unlock with Face ID. False when cancelled or not verified (the PIN still works). */
+export async function unlockWithBio(): Promise<boolean> {
+  const cfg = lockConfig.value;
+  if (!cfg?.bio || !isIOS()) return false;
+  let ok = false;
+  try { ok = await bioCheck(cfg.bio); } catch { ok = false; }
+  if (ok) { locked.value = false; failures.value = 0; lastActive = Date.now(); }
   return ok;
 }
 

@@ -17,6 +17,11 @@ project, **end-to-end encrypted** (the cloud stores only ciphertext), offline-fi
 status icon in the top bar, printable recovery sheet, and an app lock PIN. It switches on once
 `src/firebase-config.ts` is filled in (see *Cloud sync set-up* below).
 
+**Face ID unlock (iPhone and iPad), v0.6.2.** With a PIN set, Settings → Sync & security → App lock → *Use Face ID*.
+It uses a passkey on the device (WebAuthn, user verification required): the app checks the signature locally against
+the key saved when Face ID was turned on. Like the PIN it is a privacy screen, not encryption; the PIN always works as
+the fallback. Other devices keep the PIN only.
+
 **M1 (daily driver: 1:1s + Lead Coach core) built, v0.3.0.** 1:1 mode (start or resume from the 1:1 tab, a
 profile or Today: timer, carried-over points to tick off, notes parked for the 1:1, pulse, a question prompt,
 "ask about" their hobbies and goals, +Point/+Win/+Note, notes that save themselves, Finish with the next date

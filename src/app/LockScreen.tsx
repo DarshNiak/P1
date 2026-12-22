@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME } from '../config';
 import { Icon } from '../ui/icons';
 import { confirmDialog } from '../ui/dialog';
-import { failures, lockConfig, removePin, tryUnlock } from './lock';
+import { bioOn, failures, lockConfig, removePin, tryUnlock, unlockWithBio } from './lock';
 import { app } from './state';
 import { checkPassphrase, hasPassphraseOnDevice } from './sync';
 
@@ -39,6 +39,11 @@ export function LockScreen() {
   // the PIN's length is known: open as soon as that many digits are typed, no need to press Unlock
   const len = lockConfig.value?.len;
 
+  // Face ID (iPhone/iPad, when turned on): asked once when the lock shows, and on the button
+  const bio = bioOn();
+  const face = async () => { if (busy) return; setBusy(true); const ok = await unlockWithBio(); setBusy(false); if (!ok) { setErr(''); ref.current?.focus(); } };
+  useEffect(() => { if (bio) void face(); }, []);
+
   const startForgot = async () => setForgot((await hasPassphraseOnDevice()) ? 'pass' : 'erase');
 
   const withPass = async (e: Event) => {
@@ -70,6 +75,7 @@ export function LockScreen() {
             <input id="pin" ref={ref} class="input pin" type="password" inputMode="numeric" autocomplete="off" maxLength={len ?? 6} value={pin} disabled={wait > 0}
               onInput={e => { const v = (e.target as HTMLInputElement).value.replace(/\D/g, ''); setPin(v); setErr(''); if (len && v.length === len) void attempt(v); }} />
             <button type="submit" class="btn primary block" disabled={busy || wait > 0 || pin.length < 4}>{wait > 0 ? `Wait ${wait}s` : 'Unlock'}</button>
+            {bio && <button type="button" class="btn block" onClick={face} disabled={busy}><Icon name="face" />Use Face ID</button>}
             <button type="button" class="btn ghost sm" onClick={startForgot}>Forgot PIN?</button>
           </>
         )}

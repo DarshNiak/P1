@@ -6,7 +6,8 @@ import { formatDate } from '../../core/dates';
 import type { Conflict, Usage } from '../../core/sync/engine';
 import { CloudError } from '../../core/sync/firestore';
 import { MIN_PASSPHRASE, passphraseProblems } from '../../core/sync/keys';
-import { defaultIdleMin, lockConfig, lockNow, removePin, setIdle, setPin, validPin } from '../../app/lock';
+import { defaultIdleMin, lockConfig, lockNow, removePin, setIdle, setPin, turnOffBio, turnOnBio, validPin } from '../../app/lock';
+import { bioAvailable } from '../../app/bio';
 import { go } from '../../app/router';
 import {
   cloudAvailable, conflicts, connect, forgetKey, resolveConflict, signOutDevice, syncNow, syncView, unlock, usageToday, type Pending, type SyncPhase,
@@ -298,6 +299,14 @@ function LockCard() {
     toast('App lock is off');
   };
   const idle = String(cfg?.idleMin ?? defaultIdleMin());
+  // Face ID: iPhone and iPad only
+  const [canBio, setCanBio] = useState(false);
+  useEffect(() => { void bioAvailable().then(setCanBio); }, []);
+  const bioOnNow = async () => {
+    try { await turnOnBio(); toast('Face ID is on'); }
+    catch (e) { toast(e instanceof DOMException ? (e.name === 'NotAllowedError' ? 'Face ID was not turned on.' : `Face ID could not be turned on here (${e.message})`) : e instanceof Error ? e.message : String(e), { kind: 'error' }); }
+  };
+  const bioOffNow = async () => { await turnOffBio(); toast('Face ID is off'); };
   return (
     <Card title="App lock (this device)">
       <p class="muted small">A PIN asked when the app opens and after it has been idle. It keeps casual eyes out (someone picking up your phone); it is not encryption.</p>
@@ -310,6 +319,12 @@ function LockCard() {
             <button class="btn" onClick={() => setEditing(true)}>Change PIN</button>
             <button class="btn" onClick={off}>Turn off</button>
           </div>
+          {canBio && (
+            <div class="actions" style={{ alignItems: 'center' }}>
+              <span class="grow small">{cfg.bio ? 'Face ID unlocks the app; the PIN still works.' : 'Unlock with Face ID instead of typing the PIN.'}</span>
+              {cfg.bio ? <button class="btn" onClick={bioOffNow}>Turn off Face ID</button> : <button class="btn primary" onClick={bioOnNow}>Use Face ID</button>}
+            </div>
+          )}
         </>
       )}
       {!cfg && !editing && <div class="actions"><button class="btn primary" onClick={() => setEditing(true)}><Icon name="lock" />Set a PIN</button></div>}
