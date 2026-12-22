@@ -7,6 +7,7 @@ import { go } from '../../app/router';
 import { app, run, settings } from '../../app/state';
 import { Avatar, Card, Chip, Details, Empty } from '../../ui/bits';
 import { confirmDialog } from '../../ui/dialog';
+import { BuddyLine } from '../events/Events';
 import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { MemberActivity } from './MemberActivity';
@@ -83,14 +84,16 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
         <Card title="Dates">
           <Details showEmpty={full} rows={[
             ['In the company', since(m.joinedCompanyOn, today)],
+            ['Work anniversary', m.joinedCompanyOn ? formatMMDD(m.joinedCompanyOn.slice(5)) : undefined],
             ['In the team', since(m.joinedTeamOn, today)],
             ['With SAP', since(m.sapSince, today)],
           ]} />
         </Card>
         <Card title="Personal">
+          {!m.isMe && <BuddyLine m={m} />}
           <Details showEmpty={full} rows={[
             ['Hobbies', m.personal.hobbies.length ? m.personal.hobbies.map(h => h.text).join(', ') : undefined],
-            ['Personal goals', m.personal.goals.length ? <ul style={{ margin: 0, paddingLeft: '18px' }}>{m.personal.goals.map(g => <li key={g.id}>{g.text}</li>)}</ul> : undefined],
+            ['Personal goals', m.personal.goals.length ? <ul style={{ margin: 0, paddingLeft: '18px' }}>{m.personal.goals.map(g => <li key={g.id}>{g.text}{g.updates.length ? <span class="faint"> · {g.updates.at(-1)!.text}</span> : null}</li>)}</ul> : undefined],
             ['Birthday', formatMMDD(m.personal.birthdayMMDD) || undefined],
             ['Likes recognition', m.personal.recognition ? RECOGNITION[m.personal.recognition] : undefined],
             ['Notes', m.personal.notes ? <span style={{ whiteSpace: 'pre-wrap' }}>{m.personal.notes}</span> : undefined],

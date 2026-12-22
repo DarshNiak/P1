@@ -17,6 +17,9 @@ import { Check, Errors, NumberField, Seg, Select, Text, WeekdayPicker, useForm }
 import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { ExportSheet, ImportSheet } from './Backup';
+import { readableFileName, readableSheets, toCsv } from '../../core/io/readable';
+import { teamData } from '../../app/data';
+import { downloadFile } from '../../app/files';
 import { SyncSummaryCard } from './Sync';
 import { RemindersSheet } from '../timesheets/Timesheets';
 import { cloudAvailable, signOutDevice, syncView } from '../../app/sync';
@@ -82,7 +85,7 @@ function RulesCard() {
   const s = settings();
   const init = () => ({ coverageMinPct: (s.coverageMinPct ?? DEFAULTS.coverageMinPct) as number | undefined, monthEndRule: s.monthEndRule ?? DEFAULTS.monthEndRule,
     timesheetHour: (s.timesheetHour ?? DEFAULTS.timesheetHour) as number | undefined, timesheetDeadline: s.timesheetDeadline ?? DEFAULTS.timesheetDeadline,
-    learningHoursTarget: (s.learningHoursTarget ?? DEFAULTS.learningHoursTarget) as number | undefined, benchLearningHours: (s.benchLearningHours ?? DEFAULTS.benchLearningHours) as number | undefined });
+    learningHoursTarget: (s.learningHoursTarget ?? DEFAULTS.learningHoursTarget) as number | undefined, benchLearningHours: (s.benchLearningHours ?? DEFAULTS.benchLearningHours) as number | undefined, rotaWeeks: (s.rotaWeeks ?? DEFAULTS.rotaWeeks) as number | undefined });
   const [f, set, setAll] = useForm(init());
   const [reminders, setReminders] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -110,6 +113,7 @@ function RulesCard() {
         <div class="row2">
           <NumberField label="Learning hours a week" hint="Target per person" value={f.learningHoursTarget} set={v => set('learningHoursTarget', v)} min={0} max={40} step={0.5} />
           <NumberField label="On bench" hint="Target when under 20% allocated" value={f.benchLearningHours} set={v => set('benchLearningHours', v)} min={0} max={40} step={0.5} />
+          <NumberField label="Knowledge share every" hint="Weeks between a person's sessions" value={f.rotaWeeks} set={v => set('rotaWeeks', v)} min={1} max={26} step={1} />
         </div>
         <div class="actions"><button type="button" class="btn" onClick={() => setReminders(true)}><Icon name="calendar" />Calendar reminders</button><span class="spacer" /><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
       </form>
@@ -175,6 +179,7 @@ function DataCard() {
         <button class="btn primary" onClick={() => setSheet('export')}><Icon name="download" />Export everything</button>
         <button class="btn" onClick={() => setSheet('import')}><Icon name="upload" />Import a backup</button>
       </div>
+      <ReadableExport />
       <p class="section-title" style={{ marginTop: '8px' }}>Local snapshots</p>
       {snaps.length === 0 ? <p class="faint small">A copy of your data is kept automatically each day you use the app (last 14), and before every import or restore.</p> : (
         <ul class="list">
@@ -214,6 +219,24 @@ function About() {
       <div><button class="btn sm" disabled={checking} onClick={check}><Icon name="refresh" />Check for a new version</button></div>
     </Card>
   );
+}
+
+/** Readable export (Excel / CSV): for reading and sharing, not for restoring. Private points are left out. */
+function ReadableExport() {
+  const [sheet, setSheet] = useState('');
+  const sheets = readableSheets(teamData());
+  const today = todayISO();
+  const xlsx = async () => { const { toXlsx } = await import('../../core/io/xlsxWrite'); downloadFile(readableFileName(today, 'xlsx'), toXlsx(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Excel file saved'); };
+  const csv = () => { const s = sheets.find(x => x.name === (sheet || sheets[0].name))!; downloadFile(readableFileName(today, 'csv', s.name), toCsv(s), 'text/csv;charset=utf-8'); toast(`${s.name} saved as CSV`); };
+  return <>
+    <p class="section-title" style={{ marginTop: '8px' }}>Readable export</p>
+    <p class="faint small">Your data as tables with names ({sheets.map(s => s.name).join(', ')}), to read, sort or share. Private points are left out. To move or restore data, use Export everything.</p>
+    <div class="actions">
+      <button class="btn" onClick={xlsx}><Icon name="grid" />Excel workbook</button>
+      <select class="input" aria-label="Table for CSV" style={{ width: 'auto' }} value={sheet} onChange={e => setSheet((e.target as HTMLSelectElement).value)}>{sheets.map(s => <option key={s.name} value={s.name}>{s.name}</option>)}</select>
+      <button class="btn" onClick={csv}><Icon name="download" />CSV</button>
+    </div>
+  </>;
 }
 
 export function SettingsPage() {

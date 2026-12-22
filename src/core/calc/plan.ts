@@ -9,6 +9,7 @@ import { weekStartOf, type TeamData } from './people';
 import { isOpenOpp } from './pipeline';
 import { monthEnd, monthStart, addMonths } from './report';
 import { compliance } from './timesheets';
+import { assessmentChange } from './team';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const team = (td: TeamData) => td.members.filter(m => !m.isMe);
@@ -59,6 +60,7 @@ export function teamMetric(kr: TeamKeyResult, year: number, td: TeamData, asOf: 
       return n ? round1((over / n) * 100) : undefined;
     }
     case 'reports-sent': return (td.reports ?? []).filter(r => r.kind === 'weekly' && r.sentOn && r.sentOn >= ys && r.sentOn <= to).length;
+    case 'lead-assessment': return assessmentChange(td.assessments ?? [], year, to);
     case 'learning-hours': return g ? round1(ids.reduce((s, id) => s + hoursIn(g.logs, id, ys, to), 0)) : undefined;
   }
 }
@@ -94,7 +96,7 @@ export function objectivePack(year: number, capSkillId?: string, teamSize = 5): 
     o('O4', 'Certified team', { metric: 'certified-members', label: 'People with a relevant SAP certification', target: most, direction: 'up' }),
     o('O5', 'Reliable hygiene', { metric: 'timesheet-compliance', label: 'Timesheets on time (%)', target: 98, direction: 'up' }),
     o('O6', 'Healthy team', { metric: 'overload-share', label: 'Person-weeks with load over 110 % (%)', target: 5, direction: 'down' }),
-    o('O7', 'I grow as a lead', { metric: 'manual', label: 'Lead self-assessment average vs January (+)', target: 1, direction: 'up', baseline: 0, current: 0 }),
+    o('O7', 'I grow as a lead', { metric: 'lead-assessment', label: 'Lead self-assessment: average up vs the first this year', target: 1, direction: 'up', baseline: 0 }),
     o('O8', 'Leadership stays informed', { metric: 'reports-sent', label: 'Weekly reports sent', target: 48, direction: 'up' }),
   ];
 }

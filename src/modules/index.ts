@@ -11,6 +11,8 @@ import { pipelineModule } from './pipeline';
 import { reportsModule } from './reports';
 import { planModule } from './plan';
 import { aiModule } from './ai';
+import { eventsModule } from './events';
+import { leadAssessModule } from './lead/assessIndex';
 import { leaveModule } from './leave';
 import { timesheetsModule } from './timesheets';
 import { oneOnOneModule } from './oneonone';
@@ -31,7 +33,7 @@ export const MODULES: ModuleManifest[] = [
   learningModule,
   skillsModule,
   allocationModule,
-  pipelineModule, reportsModule, planModule, aiModule,
+  pipelineModule, reportsModule, planModule, aiModule, eventsModule, leadAssessModule,
   leaveModule,
   timesheetsModule,
   winsModule,

@@ -205,7 +205,7 @@ function preview(s: AiSuggestion): string {
     case 'skill.target': return `Sets ${who}'s target in ${p.skill} to level ${p.target}${p.by ? ` by ${p.by}` : ''}.`;
     case 'openPoint.create': return `Adds an open point${who ? ` about ${who}` : ''}: "${p.title}".`;
     case 'nudge.create': return `Reminds you on ${p.on}: "${p.title}".`;
-    case 'teamEvent.create': return `Reminds you on ${p.date} to hold the event "${p.title}".`;
+    case 'teamEvent.create': return `Plans the team event "${p.title}" on ${p.date}.`;
     case 'pipeline.candidate': return `Proposes ${who} as a candidate.`;
     case 'report.narrative': return 'Puts this text into your current draft report.';
     case 'lead.tip': return p.tryThisWeek ? `Try this week: ${p.tryThisWeek}` : 'Keeps the tip on the Lead page.';

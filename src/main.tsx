@@ -5,6 +5,7 @@ import './app/prefs';
 import { App } from './app/App';
 import { initLock } from './app/lock';
 import { boot } from './app/state';
+import { preload, warmLazy } from './ui/lazy';
 import { initSync } from './app/sync';
 import { watchForUpdates } from './app/update';
 import { APP_NAME } from './config';
@@ -28,6 +29,7 @@ boot()
     await initLock();
     render(<App />, root);
     watchForUpdates();
+    if (import.meta.env.PROD) { preload(() => import('./core/io/xlsxWrite')); warmLazy(); }
     initSync().catch(e => console.error("sync", e)); // sync problems never stop the app
   })
   .catch(e => fatal(e instanceof Error ? e.message : String(e)));

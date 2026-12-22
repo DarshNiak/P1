@@ -4,7 +4,7 @@ import { addDays } from '../../core/dates';
 import { workloadId } from '../../core/calc/alloc';
 import { weekStartOf } from '../../core/calc/people';
 import type { Change } from '../../core/commands/commands';
-import { fieldsOf } from '../../core/import/smartsheet';
+import { stripBase as fieldsOf } from '../../core/commands/commands';
 import type { OneOnOne } from '../../core/model/types';
 import { app, settings } from '../../app/state';
 

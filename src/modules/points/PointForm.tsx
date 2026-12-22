@@ -2,7 +2,10 @@
 import { useState } from 'preact/hooks';
 import { addDays, todayISO } from '../../core/dates';
 import { AUDIENCE_LABELS, POINT_STATUS_LABELS, type OpenPoint, type PointAudience, type PointOwner, type PointStatus } from '../../core/model/types';
-import { app, members, run, stakeholders } from '../../app/state';
+import { app, members, run, settings, stakeholders } from '../../app/state';
+import { allPoints, allocCtx, allSkills } from '../../app/data';
+import { DELEGATION_LEVELS, delegateCandidates } from '../../core/calc/team';
+import { weekStartOf } from '../../core/calc/people';
 import { Area, DateField, Errors, Seg, Select, Text, useForm, Check } from '../../ui/form';
 import { MemberPicker } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
@@ -29,7 +32,9 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
     status: (point?.status ?? 'open') as PointStatus,
     resolution: point?.resolution ?? '',
     inReport: point?.inReport ?? false,
+    delegLevel: point?.delegation?.level as number | undefined,
   });
+  const [askDelegate, setAskDelegate] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const team = members();
@@ -48,6 +53,7 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
     const fields: Partial<OpenPoint> = {
       title: f.title, detail: f.detail, owner: keyOwner(f.owner), audience: f.audience, memberIds: f.memberIds, due: f.due,
       priority: f.priority, status: f.status, resolution: f.resolution, inReport: f.inReport,
+      delegation: f.owner.startsWith('member:') && f.delegLevel ? { level: f.delegLevel as 1 | 2 | 3 | 4 | 5, to: f.owner.slice(7), on: point?.delegation?.on ?? today } : undefined,
       closedOn: f.status === 'done' || f.status === 'dropped' ? (closing ? today : point?.closedOn ?? today) : undefined,
       source: point?.source ?? defaults?.source ?? 'self', sourceId: point?.sourceId ?? defaults?.sourceId,
     };
@@ -75,6 +81,20 @@ export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenP
           <Select label="Who does it" value={f.owner} set={v => set('owner', v)} options={ownerOptions} />
           <Select label="Kind" value={f.audience} set={v => set('audience', v as PointAudience)} options={(Object.keys(AUDIENCE_LABELS) as PointAudience[]).map(a => ({ value: a, label: AUDIENCE_LABELS[a] }))} />
         </div>
+        {f.owner === 'me' && f.audience !== 'manager' && f.audience !== 'private' && team.length > 0 && (askDelegate ? (
+          <div class="notice deleg">
+            <div><strong>Could someone in the team do this as a growth opportunity?</strong></div>
+            <ul class="list compact">{delegateCandidates(team, allPoints(), weekStartOf(today, settings().weekStart), allocCtx(), { text: `${f.title} ${f.detail}`, skills: allSkills(), assessments: app.repo.list('skillAssessment') }).slice(0, 3).map(c => (
+              <li key={c.member.id} class="item"><div class="grow"><div class="t">{c.member.name}</div>
+                <div class="s">{[c.skill ? `${c.skill.name} level ${c.skill.level}` : '', c.pct !== undefined ? `${c.pct} % allocated` : '', `${c.open} open point${c.open === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</div></div>
+                <button type="button" class="btn sm" onClick={() => { set('owner', `member:${c.member.id}`); set('delegLevel', 3); }}>Give to {c.member.shortName || c.member.name}</button></li>
+            ))}</ul>
+          </div>
+        ) : <button type="button" class="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => setAskDelegate(true)}>Could someone in the team do this?</button>)}
+        {f.owner.startsWith('member:') && (
+          <Select label="Delegated? (level)" value={String(f.delegLevel ?? '')} set={v => set('delegLevel', v ? Number(v) : undefined)}
+            options={[{ value: '', label: 'Not delegated by me' }, ...([1, 2, 3, 4, 5] as const).map(n => ({ value: String(n), label: DELEGATION_LEVELS[n] }))]} />
+        )}
         {team.length > 0 && <MemberPicker label="About (optional)" multi value={f.memberIds} set={v => set('memberIds', v)} list={team} />}
         <div class="field">
           <DateField label="Due (optional)" value={f.due} set={v => set('due', v)} />

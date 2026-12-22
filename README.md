@@ -95,7 +95,23 @@ accept, Dismiss, keep all tips and reminders, and undo everything kept from one 
 normal goals, learning items and paths, skill targets, open points, reminders on Today, candidates, check-ins or
 draft-report text. AI forecasts appear next to the computed ones and coaching tips on the Lead page, labelled
 "AI suggestion" with the date. History of exports and imports.
-Next: M9 (team & polish).
+
+**M9 (team & polish) built: release 1.0.0.** *People*: a shared birthday or work anniversary in the next 7 days is
+on Today with how the person likes to be recognised (R15); in a 1:1, "Ask about" takes a one-line update on a personal
+goal, shown on the profile (never a metric). *Events*: plan or log team events (team building, knowledge share,
+celebration, offsite) with who joined, what worked and how the team liked it (1–5, summed up per kind); a knowledge-share
+rota that proposes the next presenter and a topic from what they are learning; buddy pairs suggested from the tracks
+(an SAP-experienced buddy for each new-to-SAP member, a nudge after a quarter), sessions logged as learning; an ideas list
+with cost and effort; "Plan a small team activity" after 30 days without an event (R14). *Lead*: a monthly
+self-assessment on the eight competencies with a radar chart (now against the first of the year) and a tip for the
+weakest one, feeding the O7 key result; delegation: on a point you own, "Could someone in the team do this?" lists people
+with a matching skill and room first, and a delegated point keeps its level (1 = do as I say … 5 = fully own it); the
+first-90-days checklist on the Lead page ticks itself where the data shows it. *Polish*: readable export in Settings
+(an Excel workbook with one sheet per table, or one table as CSV; names instead of ids, private points left out);
+command palette (Ctrl/⌘+K: pages, actions, people and anything found by search); shortcuts (G then a letter to go to a
+page, ? for the list); an accessibility pass (automated axe check of 24 pages in light, dark and phone, contrast raised);
+a performance pass (the spreadsheet import and the Excel writer load on first use, team data is worked out once per change).
+
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

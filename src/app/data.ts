@@ -51,7 +51,20 @@ export function staffingCtx(): StaffingCtx {
 export const allOpportunities = () => app.repo.list('opportunity');
 export const allSkills = () => app.repo.list('skill').slice().sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 
-export function teamData(now = new Date()): TeamData {
+let memo: { key: string; td: TeamData } | undefined;
+/** Everything the calculations need, gathered once per change (performance pass): the same object is reused while
+ *  no record, export date, sync state or hour has changed, so a screen with many cards does the work once. */
+export function teamData(now?: Date): TeamData {
+  const at = now ?? new Date();
+  // reading the signals here also subscribes the calling component to them
+  const key = `${app.repo.rev.value}|${todayISO(at)}|${at.getHours()}|${lastExportAt.value}|${syncView.value.phase}`;
+  if (!now && memo?.key === key) return memo.td;
+  const td = buildTeamData(at);
+  if (!now) memo = { key, td };
+  return td;
+}
+
+function buildTeamData(now: Date): TeamData {
   const s = settings();
   const meMember = me();
   const team = members();
@@ -79,5 +92,8 @@ export function teamData(now = new Date()): TeamData {
     reports: app.repo.list('report'),
     objectives: app.repo.list('objective'),
     reminders: app.repo.list('reminder'),
+    events: app.repo.list('teamEvent'),
+    pairs: app.repo.list('buddyPair'),
+    assessments: app.repo.list('leadAssessment'),
   };
 }

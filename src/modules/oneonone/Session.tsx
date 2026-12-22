@@ -24,7 +24,7 @@ import { PointForm } from '../points/PointForm';
 import { ownerName, togglePoint } from '../points/Points';
 import { WinForm, sayThanks } from '../wins/WinForm';
 import { workloadFromPulse } from '../allocation/workload';
-import { fieldsOf } from '../../core/import/smartsheet';
+import { stripBase as fieldsOf } from '../../core/commands/commands';
 import { activeGoals, goalView } from '../../core/calc/goals';
 import { growthCtx } from '../../app/data';
 import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
@@ -51,10 +51,29 @@ function askAbout(m: Member): { item: PersonalItem; kind: 'hobbies' | 'goals' } 
   return all.sort((a, b) => (a.item.lastAskedOn ?? '').localeCompare(b.item.lastAskedOn ?? ''))[0] ?? null;
 }
 
-async function markAsked(m: Member, kind: 'hobbies' | 'goals', id: string) {
+async function markAsked(m: Member, kind: 'hobbies' | 'goals', id: string, update?: string) {
   const today = todayISO();
-  const list = m.personal[kind].map(i => (i.id === id ? { ...i, lastAskedOn: today } : i));
-  await run('Noted: asked', () => app.cmd.update('member', m.id, { personal: { ...m.personal, [kind]: list } }, 'Asked about it'));
+  const text = update?.trim();
+  // PER-04: a one-line update, never a metric
+  const list = m.personal[kind].map(i => (i.id === id ? { ...i, lastAskedOn: today, updates: text ? [...i.updates, { on: today, text }].slice(-20) : i.updates } : i));
+  await run(text ? 'Noted the update' : 'Noted: asked', () => app.cmd.update('member', m.id, { personal: { ...m.personal, [kind]: list } }, text ? 'Noted the update' : 'Asked about it'));
+}
+
+function AskAbout({ m, ask, today }: { m: Member; ask: { item: PersonalItem; kind: 'hobbies' | 'goals' }; today: string }) {
+  const [upd, setUpd] = useState('');
+  const last = ask.item.updates.at(-1);
+  return (
+    <div class="ask">
+      Ask about: <strong>{ask.item.text}</strong>{ask.item.lastAskedOn ? <span class="faint"> · last asked {formatDate(ask.item.lastAskedOn, { year: false })}</span> : null}
+      {last && <div class="faint xs">Last time: {last.text}</div>}
+      {ask.item.lastAskedOn !== today && (
+        <form class="ask-form" onSubmit={e => { e.preventDefault(); void markAsked(m, ask.kind, ask.item.id, upd); setUpd(''); }}>
+          {ask.kind === 'goals' && <input class="input" aria-label={`Update on ${ask.item.text} (optional)`} placeholder="One-line update (optional)" value={upd} maxLength={500} onInput={e => setUpd((e.target as HTMLInputElement).value)} />}
+          <button class="btn sm ghost">Asked</button>
+        </form>
+      )}
+    </div>
+  );
 }
 
 export function OneOnOneSession({ params }: { params: Record<string, string> }) {
@@ -133,12 +152,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
               <button class="icon-btn" aria-label="Another question" title="Another question" onClick={() => setQi(qi + 1)}><Icon name="refresh" /></button>
             </div>
           )}
-          {ask && (
-            <div class="ask">
-              Ask about: <strong>{ask.item.text}</strong>{ask.item.lastAskedOn ? <span class="faint"> · last asked {formatDate(ask.item.lastAskedOn, { year: false })}</span> : null}
-              {ask.item.lastAskedOn !== today && <button class="btn sm ghost" style={{ marginLeft: 8 }} onClick={() => markAsked(m, ask.kind, ask.item.id)}>Asked</button>}
-            </div>
-          )}
+          {ask && <AskAbout key={ask.item.id} m={m} ask={ask} today={today} />}
 
           <Card title="Agenda">
             {carried.length === 0 && parked.length === 0 ? <p class="muted small">Nothing carried over. Start with them: what is on their mind?</p> : (

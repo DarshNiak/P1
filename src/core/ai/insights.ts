@@ -211,7 +211,8 @@ export function planAccept(s: AiSuggestion, x: AiExchange | undefined, look: Loo
       create('reminder', { title, why: str(p.why, 1000) || s.rationale || undefined, on: edits.date ?? p.on, memberIds: s.subjectRef ? [s.subjectRef] : [] });
       break;
     case 'teamEvent.create':
-      create('reminder', { title: `Team event: ${title}`, why: s.rationale || undefined, on: edits.date ?? p.date, memberIds: [] });
+      create('teamEvent', { title, kind: ['team building', 'knowledge share', 'celebration', 'offsite', 'other'].includes(p.kind) ? p.kind : 'team building',
+        date: edits.date ?? p.date, attendeeIds: [], notes: s.rationale || undefined, status: 'planned' });
       break;
     case 'pipeline.candidate': {
       const o = look.find('opportunity', codes[str(p.opportunityRef)] ?? '');

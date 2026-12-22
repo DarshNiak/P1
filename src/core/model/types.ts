@@ -44,6 +44,12 @@ export interface Settings extends BaseRecord {
   learningHoursTarget?: number;
   /** Weekly learning-hours target for a member on bench (default 10) */
   benchLearningHours?: number;
+  // M9
+  /** Knowledge-share rota: each member presents every N weeks (TBD-02, default 4) */
+  rotaWeeks?: number;
+  /** First-90-days checklist (LEAD-09): items you ticked by hand, and whether the card is hidden */
+  first90?: Record<string, boolean>;
+  first90Hidden?: boolean;
 }
 
 export type Track = 'sap-experienced' | 'new-to-sap' | (string & {});
@@ -193,6 +199,8 @@ export interface OpenPoint extends BaseRecord {
   resolution?: string;
   /** Show under "Risks & asks" in the weekly/monthly report (REP-03) */
   inReport?: boolean;
+  /** LEAD-06: handed to a member as a growth opportunity; 1 = do as I say … 5 = fully own it */
+  delegation?: { level: 1 | 2 | 3 | 4 | 5; to: string; on: ISODate };
 }
 
 /** A free note about one or more members; "for next 1:1" puts it on that member's 1:1 agenda (ONE-11). */
@@ -575,13 +583,13 @@ export interface Report extends BaseRecord {
 // ---- M8: year plan (PRD §6.16 FWD-01, GOL-07) and AI Exchange (§6.19)
 /** Team metrics a team objective's key result can read from the data (§1.3, §11) */
 export type TeamMetric = 'bench-headcount' | 'billable-util' | 'skill-strength' | 'wins-per-member-month' | 'certified-members'
-  | 'timesheet-compliance' | 'overload-share' | 'reports-sent' | 'learning-hours' | 'manual';
+  | 'timesheet-compliance' | 'overload-share' | 'reports-sent' | 'learning-hours' | 'lead-assessment' | 'manual';
 export const TEAM_METRIC_LABELS: Record<TeamMetric, string> = {
   'bench-headcount': 'People on the bench (this week)', 'billable-util': 'Billable utilization % (this month)',
   'skill-strength': 'People at level 3+ in a skill', 'wins-per-member-month': 'Wins per person per month (this year)',
   'certified-members': 'People with a certification passed', 'timesheet-compliance': 'Timesheets on time % (this year)',
   'overload-share': 'Weeks over 110 % load, % of person-weeks (this year)', 'reports-sent': 'Weekly reports sent (this year)',
-  'learning-hours': 'Team learning hours (this year)', manual: 'Typed in by hand',
+  'learning-hours': 'Team learning hours (this year)', 'lead-assessment': 'Lead self-assessment: change of the average vs the first this year', manual: 'Typed in by hand',
 };
 export interface TeamKeyResult { id: string; metric: TeamMetric; label: string; target: number; direction: 'up' | 'down'; baseline?: number; current?: number; skillId?: string }
 export interface Objective extends BaseRecord {
@@ -650,6 +658,56 @@ export interface AiSuggestion extends BaseRecord {
   decidedOn?: ISODate;
 }
 
+// ---- M9: team & lead (PRD §6.14, §6.17)
+export type TeamEventKind = 'team building' | 'knowledge share' | 'celebration' | 'offsite' | 'other';
+export const TEAM_EVENT_KINDS: TeamEventKind[] = ['team building', 'knowledge share', 'celebration', 'offsite', 'other'];
+export interface TeamEvent extends BaseRecord {
+  type: 'teamEvent';
+  title: string;
+  kind: TeamEventKind;
+  date: ISODate;
+  attendeeIds: string[];
+  presenterId?: string;
+  topic?: string;
+  notes?: string;
+  worked?: string;
+  /** TBD-05: how the team liked it, 1–5 */
+  pulse?: number;
+  /** planned (date ahead) or held */
+  status: 'planned' | 'held' | 'cancelled';
+}
+export interface BuddyPair extends BaseRecord {
+  type: 'buddyPair';
+  mentorId: string;
+  menteeId: string;
+  start: ISODate;
+  end?: ISODate;
+  focus?: string;
+}
+export interface TeamIdea extends BaseRecord {
+  type: 'teamIdea';
+  title: string;
+  kind: TeamEventKind;
+  cost: 'free' | 'low' | 'medium' | 'high';
+  effort: 'low' | 'medium' | 'high';
+  notes?: string;
+  usedOn?: ISODate;
+}
+export type CompetencyId = 'coaching' | 'recognition' | 'feedback' | 'delegation' | 'planning' | 'upward' | 'protecting' | 'growth';
+export const COMPETENCIES: { id: CompetencyId; label: string }[] = [
+  { id: 'coaching', label: 'Coaching & 1:1s' }, { id: 'recognition', label: 'Recognition' }, { id: 'feedback', label: 'Feedback' },
+  { id: 'delegation', label: 'Delegation' }, { id: 'planning', label: 'Planning & allocation' }, { id: 'upward', label: 'Upward communication' },
+  { id: 'protecting', label: 'Protecting the team' }, { id: 'growth', label: 'Own growth & example' },
+];
+export interface LeadAssessment extends BaseRecord {
+  type: 'leadAssessment';
+  /** One per month: id "assess-YYYY-MM" */
+  on: ISODate;
+  scores: Partial<Record<CompetencyId, number>>;
+  notes?: string;
+  fromOthers?: string;
+}
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -680,6 +738,10 @@ export interface RecordMap {
   reminder: Reminder;
   aiExchange: AiExchange;
   aiSuggestion: AiSuggestion;
+  teamEvent: TeamEvent;
+  buddyPair: BuddyPair;
+  teamIdea: TeamIdea;
+  leadAssessment: LeadAssessment;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

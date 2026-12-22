@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -150,6 +150,9 @@ export function normaliseSettings(r: Partial<Settings>): Fields<Settings> {
     timesheetHour: num(r.timesheetHour, 0, 23),
     timesheetDeadline: optStr(r.timesheetDeadline, 40),
     learningHoursTarget: num(r.learningHoursTarget, 0, 40),
+    rotaWeeks: num(r.rotaWeeks, 1, 26),
+    first90: r.first90 && typeof r.first90 === 'object' ? Object.fromEntries(Object.entries(r.first90).filter(([k, v]) => /^[a-z0-9-]{1,30}$/.test(k) && v === true).slice(0, 30)) as Record<string, boolean> : undefined,
+    first90Hidden: r.first90Hidden === true ? true : undefined,
     benchLearningHours: num(r.benchLearningHours, 0, 40),
   };
 }
@@ -240,6 +243,8 @@ export function normaliseOpenPoint(r: Partial<OpenPoint>): Fields<OpenPoint> {
     closedOn: closed ? optDate(r.closedOn) : undefined,
     resolution: optStr(r.resolution, 1000),
     inReport: r.inReport === true ? true : undefined,
+    delegation: r.delegation && typeof r.delegation.to === 'string' && r.delegation.to && [1, 2, 3, 4, 5].includes(Number(r.delegation.level))
+      ? { level: Number(r.delegation.level) as 1 | 2 | 3 | 4 | 5, to: str(r.delegation.to, 64), on: optDate(r.delegation.on) ?? new Date().toISOString().slice(0, 10) } : undefined,
   };
 }
 export function validateOpenPoint(p: Fields<OpenPoint>): string[] {
@@ -564,7 +569,7 @@ export function validateReport(r: Fields<Report>): string[] {
 }
 
 // ---------------- M8
-const TEAM_METRICS = ['bench-headcount', 'billable-util', 'skill-strength', 'wins-per-member-month', 'certified-members', 'timesheet-compliance', 'overload-share', 'reports-sent', 'learning-hours', 'manual'] as const;
+const TEAM_METRICS = ['bench-headcount', 'billable-util', 'skill-strength', 'wins-per-member-month', 'certified-members', 'timesheet-compliance', 'overload-share', 'reports-sent', 'learning-hours', 'lead-assessment', 'manual'] as const;
 const finite = (v: unknown): number | undefined => { const n = Number(v); return v !== '' && v !== null && v !== undefined && Number.isFinite(n) ? n : undefined; };
 export function normaliseObjective(r: Partial<Objective>): Fields<Objective> {
   const krs = (Array.isArray(r.keyResults) ? r.keyResults : []).slice(0, 6).map((k: any, i): TeamKeyResult => ({
@@ -614,6 +619,41 @@ export function normaliseAiSuggestion(r: Partial<AiSuggestion>): Fields<AiSugges
 }
 export const validateAiSuggestion = (x: Fields<AiSuggestion>) => (x.title ? [] : ['The suggestion has no title.']);
 
+// ---------------- M9
+const EVENT_KINDS = ['team building', 'knowledge share', 'celebration', 'offsite', 'other'] as const;
+export function normaliseTeamEvent(r: Partial<TeamEvent>): Fields<TeamEvent> {
+  const pulse = Math.round(Number(r.pulse));
+  return {
+    title: str(r.title, 200), kind: oneOf(r.kind, EVENT_KINDS, 'team building'), date: optDate(r.date) ?? '', attendeeIds: ids(r.attendeeIds, 50),
+    presenterId: optStr(r.presenterId, 64), topic: optStr(r.topic, 200), notes: optStr(r.notes, 4000), worked: optStr(r.worked, 2000),
+    pulse: pulse >= 1 && pulse <= 5 ? pulse : undefined, status: oneOf(r.status, ['planned', 'held', 'cancelled'] as const, 'planned'),
+  };
+}
+export const validateTeamEvent = (e: Fields<TeamEvent>) => [...(e.title ? [] : ['What is the event?']), ...(e.date ? [] : ['Pick a date.'])];
+export function normaliseBuddyPair(r: Partial<BuddyPair>): Fields<BuddyPair> {
+  return { mentorId: str(r.mentorId, 64), menteeId: str(r.menteeId, 64), start: optDate(r.start) ?? '', end: optDate(r.end), focus: optStr(r.focus, 200) };
+}
+export function validateBuddyPair(b: Fields<BuddyPair>): string[] {
+  const e: string[] = [];
+  if (!b.mentorId || !b.menteeId) e.push('Pick both buddies.');
+  else if (b.mentorId === b.menteeId) e.push('Pick two different people.');
+  if (!b.start) e.push('Pick a start date.');
+  if (b.end && b.start && b.end < b.start) e.push('The pair ends before it starts.');
+  return e;
+}
+export function normaliseTeamIdea(r: Partial<TeamIdea>): Fields<TeamIdea> {
+  return { title: str(r.title, 200), kind: oneOf(r.kind, EVENT_KINDS, 'team building'), cost: oneOf(r.cost, ['free', 'low', 'medium', 'high'] as const, 'low'),
+    effort: oneOf(r.effort, ['low', 'medium', 'high'] as const, 'low'), notes: optStr(r.notes, 1000), usedOn: optDate(r.usedOn) };
+}
+export const validateTeamIdea = (i: Fields<TeamIdea>) => (i.title ? [] : ['What is the idea?']);
+const COMP_IDS = ['coaching', 'recognition', 'feedback', 'delegation', 'planning', 'upward', 'protecting', 'growth'];
+export function normaliseLeadAssessment(r: Partial<LeadAssessment>): Fields<LeadAssessment> {
+  const scores: LeadAssessment['scores'] = {};
+  for (const k of COMP_IDS) { const n = Math.round(Number((r.scores as any)?.[k])); if (n >= 1 && n <= 5) (scores as any)[k] = n; }
+  return { on: optDate(r.on) ?? '', scores, notes: optStr(r.notes, 2000), fromOthers: optStr(r.fromOthers, 2000) };
+}
+export const validateLeadAssessment = (a: Fields<LeadAssessment>) => [...(a.on ? [] : ['The assessment needs a date.']), ...(Object.keys(a.scores).length ? [] : ['Score at least one competency.'])];
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -646,6 +686,10 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'reminder': { const f = normaliseReminder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReminder(f) }; }
     case 'aiExchange': { const f = normaliseAiExchange(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiExchange(f) }; }
     case 'aiSuggestion': { const f = normaliseAiSuggestion(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiSuggestion(f) }; }
+    case 'teamEvent': { const f = normaliseTeamEvent(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamEvent(f) }; }
+    case 'buddyPair': { const f = normaliseBuddyPair(r); return { record: { ...base, ...f } as AnyRecord, errors: validateBuddyPair(f) }; }
+    case 'teamIdea': { const f = normaliseTeamIdea(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamIdea(f) }; }
+    case 'leadAssessment': { const f = normaliseLeadAssessment(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLeadAssessment(f) }; }
     case 'report': { const f = normaliseReport(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReport(f) }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };

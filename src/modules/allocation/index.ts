@@ -1,7 +1,10 @@
 import { app } from '../../app/state';
 import type { ModuleManifest } from '../types';
 import { AllocationPage, AllocationToday } from './Grid';
-import { ImportHistory, ImportWizard } from './Import';
+import { lazyView } from '../../ui/lazy';
+
+const ImportHistory = lazyView(() => import('./Import').then(m => m.ImportHistory));
+const ImportWizard = lazyView(() => import('./Import').then(m => m.ImportWizard));
 import { MemberAllocation } from './MemberAlloc';
 import { ProjectsPage } from './Projects';
 import { ManualPage } from './Manual';

@@ -44,6 +44,7 @@ export function SkillsPage({ params }: { params: Record<string, string> }) {
 
   if (!skills.length) return (
     <div class="page">
+      <div class="page-head"><div class="grow"><h1>Skills</h1></div></div>
       <Card><Empty icon="chart" title="No skills yet" action={<div class="actions" style={{ justifyContent: 'center' }}>
         <button class="btn primary" onClick={loadSapPack}>Load the SAP starter list ({skillPackSize()} skills)</button>
         <a class="btn" href="#/skills/catalog">Add your own</a></div>}>

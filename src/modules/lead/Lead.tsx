@@ -1,16 +1,18 @@
 // Lead Coach (PRD §6.17): the weekly habits scorecard, the mindset card of the week, the weekly reflection,
 // the playbook and the manager 1:1 prep pack. Its purpose: help you grow as a lead, one week at a time.
 import { useState } from 'preact/hooks';
-import { addDays, formatDate } from '../../core/dates';
+import { addDays, formatDate, todayISO } from '../../core/dates';
+import { DELEGATION_LEVELS, delegated } from '../../core/calc/team';
 import { habitsForWeek, managerPrep, prepText } from '../../core/calc/lead';
-import { weekStartOf, type TeamData } from '../../core/calc/people';
+import { isOpen, weekStartOf, type TeamData } from '../../core/calc/people';
 import { FIRST_90, PLAYBOOK, mindsetOfWeek } from '../../core/content/coach';
 import type { LeadReflection } from '../../core/model/types';
 import { copyText } from '../../app/clipboard';
-import { teamData } from '../../app/data';
+import { allPoints, shortName, teamData } from '../../app/data';
 import { isFull } from '../../app/prefs';
 import { latestImport } from '../../core/ai/insights';
 import { LeadTips } from '../ai/Ai';
+import { AssessmentCard, First90Card } from './Assessment';
 import { go } from '../../app/router';
 import { app, run } from '../../app/state';
 import { Card, Empty } from '../../ui/bits';
@@ -89,6 +91,24 @@ function AiTipsCard() {
   return <Card title="AI coaching tips" action={<span class="faint xs">AI suggestion, {formatDate(x.createdAt.slice(0, 10), { year: false })}</span>}><LeadTips list={list} /></Card>;
 }
 
+/** LEAD-06: what you handed to the team, and at which level. */
+function DelegationCard() {
+  const list = delegated(allPoints());
+  const open = list.filter(isOpen);
+  const done = list.filter(p => p.status === 'done' && p.closedOn && p.closedOn >= addDays(todayISO(), -90));
+  return (
+    <Card title="Delegation">
+      {list.length === 0 ? <p class="muted small">When you give one of your points to someone in the team, mark it as delegated (1 = do as I say … 5 = fully own it). Growing the level is growing the person.</p> : <>
+        <p class="small">{open.length} open · {done.length} done in the last 90 days</p>
+        <ul class="list compact">{open.slice(0, 6).map(p => (
+          <li key={p.id} class="item"><div class="grow"><div class="t">{p.title}</div>
+            <div class="s">{shortName(p.delegation!.to)} · {DELEGATION_LEVELS[p.delegation!.level]}{p.due ? ` · due ${formatDate(p.due, { year: false })}` : ''}</div></div></li>
+        ))}</ul>
+      </>}
+    </Card>
+  );
+}
+
 export function LeadHome() {
   const d = teamData();
   const ws = thisWeek(d);
@@ -104,6 +124,7 @@ export function LeadHome() {
           <a class={`btn ${refl?.done ? '' : 'primary'}`} href="#/lead/reflection"><Icon name="edit" />{refl?.done ? 'Edit reflection' : 'Weekly reflection'}</a>
         </div>
       </div>
+      <First90Card />
       <div class="grid2">
         <HabitsCard d={d} />
         <div class="stack">
@@ -114,6 +135,10 @@ export function LeadHome() {
             </div>
           </Card>
         </div>
+      </div>
+      <div class="grid2">
+        <AssessmentCard />
+        <DelegationCard />
       </div>
       <AiTipsCard />
       <Card title="Playbook">

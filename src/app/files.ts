@@ -16,8 +16,8 @@ export function pickFile(accept?: string): Promise<File | null> {
 
 export function readText(file: File): Promise<string> { return file.text(); }
 
-export function downloadFile(name: string, text: string, mime = 'application/json') {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+export function downloadFile(name: string, text: string | Uint8Array, mime = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text as BlobPart], { type: mime }));
   const a = document.createElement('a');
   a.href = url; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();

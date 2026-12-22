@@ -16,6 +16,7 @@ import { SyncIndicator } from '../modules/settings/Sync';
 import { CaptureFab, CaptureHost, openCapture } from '../modules/capture/Capture';
 import { app, settings, undoLast } from './state';
 import { newVersion } from './update';
+import { GO_KEYS, Palette, ShortcutHelp, helpOpen, openPalette, paletteOpen } from './Palette';
 
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
@@ -24,14 +25,27 @@ function isTyping(t: EventTarget | null) {
 
 function useShortcuts() {
   useEffect(() => {
+    let gAt = 0;
     const onKey = (e: KeyboardEvent) => {
+      const ready = settings().setupDone && !locked.value;
+      // Ctrl/⌘+K works everywhere, also in a field, and toggles the palette
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && ready) { e.preventDefault(); paletteOpen.value = !paletteOpen.value; return; }
       if (isTyping(e.target) || document.querySelector('.backdrop')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); void undoLast(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'd' || e.key === 'D') toggleDensity();
-      if (!settings().setupDone || locked.value) return;
-      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openCapture(); }
+      const k = e.key.toLowerCase();
+      if (gAt && Date.now() - gAt < 1500) {
+        gAt = 0;
+        const to = GO_KEYS[k];
+        if (to && ready) { e.preventDefault(); go(to.path); }
+        return;
+      }
+      if (k === 'd') toggleDensity();
+      if (!ready) return;
+      if (k === 'g') { gAt = Date.now(); return; }
+      if (k === 'n') { e.preventDefault(); openCapture(); }
       if (e.key === '/') { e.preventDefault(); go('/search'); }
+      if (e.key === '?') { e.preventDefault(); helpOpen.value = true; }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -102,7 +116,7 @@ export function App() {
           {/* top-level pages already show a big heading: the bar title appears once it scrolls away */}
           <div class="title" aria-hidden={!backTo && !scrolled ? 'true' : undefined} style={!backTo && !scrolled ? { visibility: 'hidden' } : undefined}>{title}</div>
           {app.cmd.canUndo.value && <button class="icon-btn" aria-label={`Undo: ${app.cmd.lastLabel.value}`} title={`Undo: ${app.cmd.lastLabel.value} (Ctrl+Z)`} onClick={undoLast}><Icon name="undo" /></button>}
-          <a class="icon-btn pc-only" href="#/search" aria-label="Search (/)" title="Search (/)"><Icon name="search" /></a>
+          <button class="icon-btn pc-only" aria-label="Command palette (Ctrl+K)" title="Go to anything (Ctrl+K)" onClick={openPalette}><Icon name="search" /></button>
           <button class="icon-btn pc-only" aria-label="Quick capture (N)" title="Quick capture (N)" onClick={() => openCapture()}><Icon name="plus" /></button>
           <SyncIndicator />
           <DensitySwitch />
@@ -125,6 +139,8 @@ export function App() {
 
       {!path.startsWith('/one-on-one/') && <CaptureFab />}
       <CaptureHost />
+      <Palette />
+      <ShortcutHelp />
       <DialogHost />
       <Toasts />
     </>

@@ -122,8 +122,10 @@ export function ColourPicker({ value, set }: { value: string; set: (v: string) =
 
 /** Birthday as day + month only (no year is ever stored). */
 export function MonthDay({ value, set, label, hint }: { value: string | undefined; set: (v: string | undefined) => void; label: string; hint?: string }) {
-  const [m, d] = value ? [value.slice(0, 2), value.slice(3, 5)] : ['', ''];
-  const upd = (mm: string, dd: string) => set(mm && dd ? `${mm}-${dd}` : undefined);
+  // day and month are kept here until both are picked (the value is only set when it is a whole date)
+  const [part, setPart] = useState<[string, string]>(value ? [value.slice(0, 2), value.slice(3, 5)] : ['', '']);
+  const [m, d] = value ? [value.slice(0, 2), value.slice(3, 5)] : part;
+  const upd = (mm: string, dd: string) => { setPart([mm, dd]); set(mm && dd ? `${mm}-${dd}` : undefined); };
   const days = (mm: string) => (mm === '02' ? 29 : ['04', '06', '09', '11'].includes(mm) ? 30 : 31);
   return (
     <div class="field">

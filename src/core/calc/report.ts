@@ -20,7 +20,7 @@ export const monthStart = (d: ISODate) => `${d.slice(0, 7)}-01`;
 export function monthEnd(d: ISODate): ISODate { const x = fromISODate(monthStart(d)); x.setMonth(x.getMonth() + 1, 0); return toISODate(x); }
 export function addMonths(d: ISODate, n: number): ISODate { const x = fromISODate(monthStart(d)); x.setMonth(x.getMonth() + n); return toISODate(x); }
 export const monthLabel = (d: ISODate) => fromISODate(d).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthShort = (d: ISODate) => MONTHS[Number(d.slice(5, 7)) - 1];
 /** ISO 8601 week number */
 export function isoWeek(d: ISODate): number {

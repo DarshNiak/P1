@@ -11,6 +11,7 @@ import { COVERAGE_HORIZON_DAYS, NO_LEAVE_DAYS, REST_KINDS, coverageRange, covera
 import { activeGoals, goalView, goalsOf } from './goals';
 import { stalled } from './learning';
 import { BENCH_RAISE_WEEKS, RAISED_DAYS, demandSupply, isLikelyOpp, lastRaised, needCandidates, readiness } from './pipeline';
+import { EVENT_GAP_DAYS, lastEvent, nextEvent, upcomingDates } from './team';
 import { hasReport, monthDue, monthStart, addMonths } from './report';
 import { dueDates, dueLabel, dueSummary, lastDue, timesheetHour } from './timesheets';
 
@@ -383,6 +384,33 @@ RULES.push(
           why: `Needed by ${l.likely} likely opportunities (${l.opportunities.filter(isLikelyOpp).map(o => o.name).join(', ')}); ${l.supply === 0 ? 'nobody' : 'only 1 person'} at Independent or above.`,
           memberIds: [], actions: [{ label: 'Demand vs supply', href: '#/pipeline/demand' }, { label: 'Skills', href: '#/skills' }] }));
     },
+  },
+  {
+    id: 'R14', label: 'No team event in 30 days',
+    run: d => {
+      if (!d.events || d.members.filter(m => !m.isMe).length < 2) return [];
+      const last = lastEvent(d.events, d.today);
+      const since = last ? daysBetween(last.date, d.today) : daysBetween(d.settings.createdAt.slice(0, 10), d.today);
+      if (since < EVENT_GAP_DAYS) return [];
+      const soon = nextEvent(d.events, d.today);
+      if (soon && daysBetween(d.today, soon.date) <= 14) return [];
+      return [{ key: `R14:${weekStartOf(d.today, d.settings.weekStart)}`, rule: 'R14', priority: 'week', title: 'Plan a small team activity',
+        why: last ? `Last team event ${since} days ago (${last.title}).` : 'No team event logged yet.', memberIds: [],
+        actions: [{ label: 'Plan an event', href: '#/events/new' }] } satisfies Nudge];
+    },
+  },
+  {
+    id: 'R15', label: 'Personal date coming up',
+    run: d => upcomingDates(d.members.filter(m => !m.isMe), d.today).map(x => {
+      const m = d.members.find(y => y.id === x.memberId)!;
+      const days = daysBetween(d.today, x.on);
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${formatDate(x.on, { weekday: true, year: false })}`;
+      const style = m.personal.recognition === 'public' ? 'They like recognition in public.' : m.personal.recognition === 'private' ? 'They prefer it in private.' : m.personal.recognition === 'written' ? 'They like it in writing.' : '';
+      return { key: `R15:${m.id}:${x.kind}:${x.on}`, rule: 'R15', priority: days <= 1 ? 'now' : 'week',
+        title: x.kind === 'birthday' ? `${name(m)}'s birthday ${when}` : `${name(m)}'s work anniversary ${when}: ${x.years} year${x.years === 1 ? '' : 's'}`,
+        why: `Prepare a wish${x.kind === 'anniversary' ? ' or a word of recognition' : ''}. ${style}`.trim(), memberIds: [m.id],
+        actions: [{ label: 'Profile', href: `#/member/${m.id}` }] } as Nudge;
+    }),
   },
   {
     id: 'R26', label: 'Reminder',
