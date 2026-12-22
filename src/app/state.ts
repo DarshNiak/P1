@@ -27,7 +27,11 @@ export async function boot(backend?: Backend): Promise<void> {
   lastExportAt.value = (await app.backend.getMeta<string>('lastExportAt')) ?? null;
   // ask the browser not to evict our storage (Safari may otherwise clear it after 7 days without a visit)
   void navigator.storage?.persist?.().catch(() => {});
-  void dailySnapshot(app.backend, app.repo.all()).catch(() => {});
+  // the day's safety copy holds the data as it was at start, but is written once the app is idle (it copies everything)
+  const atStart = app.repo.all();
+  const snap = () => void dailySnapshot(app.backend, atStart).catch(() => {});
+  const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  setTimeout(() => (idle ? idle(snap, { timeout: 10_000 }) : snap()), 5_000);
 }
 
 export async function markExported(at = new Date().toISOString()) {

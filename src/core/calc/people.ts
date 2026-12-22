@@ -56,8 +56,17 @@ export function weekStartOf(d: ISODate, weekStart: number): ISODate {
 }
 
 // ---------------- 1:1s
+const doneIndex = new WeakMap<OneOnOne[], Map<string, OneOnOne[]>>();
+/** A member's held 1:1s, newest first. Grouped once per list, since it is asked for every member. */
 export function doneOneOnOnes(all: OneOnOne[], memberId: string): OneOnOne[] {
-  return all.filter(o => o.withMemberId === memberId && o.status === 'done').sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+  let idx = doneIndex.get(all);
+  if (!idx) {
+    idx = new Map();
+    for (const o of all) { if (o.status !== 'done' || !o.withMemberId) continue; const a = idx.get(o.withMemberId); if (a) a.push(o); else idx.set(o.withMemberId, [o]); }
+    for (const a of idx.values()) a.sort((x, y) => y.date.localeCompare(x.date) || y.updatedAt.localeCompare(x.updatedAt));
+    doneIndex.set(all, idx);
+  }
+  return (idx.get(memberId) ?? []).slice();
 }
 
 export function draftFor(all: OneOnOne[], who: { memberId?: string; stakeholderId?: string }): OneOnOne | undefined {

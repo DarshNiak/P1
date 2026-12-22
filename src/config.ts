@@ -1,6 +1,6 @@
 // App-wide constants. Everything tunable lives here or in Settings, never inside logic.
 export const APP_NAME = 'Team Compass';
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 /** Version of the stored record format. Bump it together with a migration in src/core/model/migrate.ts. */
 export const SCHEMA_VERSION = 1;
 export const DB_NAME = 'team-compass';

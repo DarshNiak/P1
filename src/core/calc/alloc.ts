@@ -53,10 +53,21 @@ export function workingDays(m: Member, from: ISODate, to: ISODate, ctx: Pick<All
  * Share of the day the member is on leave: 0, 0.5 or 1 (§11.2: a half day is half the hours).
  * Cancelled leave does not count; two leaves on one day never add up to more than the day.
  */
+// Leaves grouped by member, once per leaves list (the same list is asked about for every person and day).
+const leaveIndex = new WeakMap<Leave[], Map<string, Leave[]>>();
+function leavesOf(memberId: string, leaves: Leave[]): Leave[] {
+  let idx = leaveIndex.get(leaves);
+  if (!idx) {
+    idx = new Map();
+    for (const l of leaves) { if (l.status === 'cancelled') continue; const a = idx.get(l.memberId); if (a) a.push(l); else idx.set(l.memberId, [l]); }
+    leaveIndex.set(leaves, idx);
+  }
+  return idx.get(memberId) ?? [];
+}
 export function leaveFraction(memberId: string, d: ISODate, leaves: Leave[] | undefined): number {
   let f = 0;
-  for (const l of leaves ?? []) {
-    if (l.memberId !== memberId || l.status === 'cancelled' || d < l.start || d > l.end) continue;
+  for (const l of leaves ? leavesOf(memberId, leaves) : []) {
+    if (d < l.start || d > l.end) continue;
     const half = (d === l.start && l.halfStart) || (d === l.end && l.halfEnd);
     f += half ? 0.5 : 1;
   }
