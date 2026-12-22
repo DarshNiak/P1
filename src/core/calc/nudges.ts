@@ -6,10 +6,11 @@ import {
   MANAGER_FOLLOW_UP_DAYS, NO_WIN_DAYS, ONE_ON_ONE_GRACE, daysWithoutUpdate, isManagerPoint, isOpen, isPromise, lastWinDate,
   managerIds, oneOnOneTiming, weekStartOf, winsBetween, type TeamData,
 } from './people';
-import { GAP_HOURS, OVERLOAD_PCT, rollOff, weekAlloc, weekLoad } from './alloc';
+import { GAP_HOURS, OVERLOAD_PCT, benchWeeks, dataFrom, rollOff, weekAlloc, weekLoad } from './alloc';
 import { COVERAGE_HORIZON_DAYS, NO_LEAVE_DAYS, REST_KINDS, coverageRange, coverageMin, periodPlan, planPeriods, redStretches, type CoverageCtx, type CoverageDay } from './leave';
 import { activeGoals, goalView, goalsOf } from './goals';
 import { stalled } from './learning';
+import { BENCH_RAISE_WEEKS, RAISED_DAYS, demandSupply, isLikelyOpp, lastRaised, needCandidates, readiness } from './pipeline';
 import { dueDates, dueLabel, dueSummary, lastDue, timesheetHour } from './timesheets';
 
 export type NudgePriority = 'now' | 'week' | 'fyi';
@@ -341,6 +342,46 @@ RULES.push(
         why: draft ? `"${draft.title}" is still a draft: add a key result and activate it.` : 'No active goal. One measurable goal for the next 3 months gives every 1:1 a thread.',
         memberIds: [m.id], actions: [draft ? { label: 'Open draft', href: `#/goals/${draft.id}` } : { label: 'Create goal', href: `#/goals/new/${m.id}` }] }];
     }) : [],
+  },
+  {
+    id: 'R03', label: 'Raise bench staffing with your manager',
+    run: d => {
+      if (!d.alloc || !d.growth) return [];
+      const from = dataFrom(d.alloc, (d.batches ?? []).filter(b => !b.undoneAt).map(b => b.window.from));
+      const mgr = managerIds(d.stakeholders);
+      return d.members.filter(m => !m.isMe).flatMap(m => {
+        const b = benchWeeks(m, d.today, d.alloc!, from);
+        if (!b || b.weeks < BENCH_RAISE_WEEKS) return [];
+        const raised = lastRaised(m.id, d.points, mgr);
+        if (raised && daysBetween(raised, d.today) <= RAISED_DAYS) return [];
+        const r = readiness(m, d.today, { growth: d.growth!, points: d.points, managers: mgr });
+        return [{ key: `R03:${m.id}:${raised ?? 'never'}`, rule: 'R03', priority: b.weeks >= 8 ? 'now' as const : 'week' as const,
+          title: `Raise ${name(m)}'s staffing with your manager`,
+          why: `On bench ${b.weeks} weeks; ${raised ? `last raised ${daysBetween(raised, d.today)} days ago` : 'not raised yet'}. Readiness ${r.score}/100.`,
+          memberIds: [m.id], actions: [{ label: 'Ask my manager', href: `#/pipeline/ask/${m.id}` }, { label: 'Bench board', href: '#/pipeline/bench' }], playbook: 'manager-visibility' }];
+      });
+    },
+  },
+  {
+    id: 'R11', label: 'Opportunity without a candidate',
+    run: d => d.pipeline ? needCandidates(d.pipeline.opportunities, d.today).map(o => {
+      const days = daysBetween(d.today, o.expectedStart!);
+      return { key: `R11:${o.id}:${o.expectedStart}`, rule: 'R11', priority: days <= 14 ? 'now' as const : 'week' as const,
+        title: `Propose candidates for ${o.name}`,
+        why: `${days < 0 ? `Was expected to start ${-days} days ago` : days === 0 ? 'Starts today' : `Starts in ${days} days`} (${formatDate(o.expectedStart!, { year: false })}) and nobody is proposed yet.`,
+        memberIds: [], actions: [{ label: 'Find candidates', href: `#/pipeline/${o.id}` }] };
+    }) : [],
+  },
+  {
+    id: 'R13', label: 'Skill in demand, few people ready',
+    run: d => {
+      if (!d.pipeline || !d.growth) return [];
+      return demandSupply(d.pipeline.opportunities, d.pipeline.skills, d.members.filter(m => !m.isMe), d.growth.assessments)
+        .filter(l => l.likely >= 2 && l.supply < 2).map(l => ({
+          key: `R13:${l.skill.id}:${d.today.slice(0, 7)}`, rule: 'R13', priority: 'week' as const, title: `Plan learning for ${l.skill.name}`,
+          why: `Needed by ${l.likely} likely opportunities (${l.opportunities.filter(isLikelyOpp).map(o => o.name).join(', ')}); ${l.supply === 0 ? 'nobody' : 'only 1 person'} at Independent or above.`,
+          memberIds: [], actions: [{ label: 'Demand vs supply', href: '#/pipeline/demand' }, { label: 'Skills', href: '#/skills' }] }));
+    },
   },
 );
 

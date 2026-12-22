@@ -2,7 +2,7 @@
 import { addDays, daysBetween, weekday, type ISODate } from '../dates';
 import type { AllocCtx } from './alloc';
 import type { GrowthCtx } from './goals';
-import type { DutyDay, ImportBatch, TimesheetCheck, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, Settings, Stakeholder, Win } from '../model/types';
+import type { DutyDay, ImportBatch, TimesheetCheck, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, Opportunity, Settings, Skill, Stakeholder, Win } from '../model/types';
 
 /** Everything the rules and screens need, gathered once. */
 export interface TeamData {
@@ -30,6 +30,8 @@ export interface TeamData {
   timesheetChecks?: TimesheetCheck[];
   /** M5: goals, skills, learning */
   growth?: GrowthCtx;
+  /** M6: pipeline opportunities and the skill list */
+  pipeline?: { opportunities: Opportunity[]; skills: Skill[] };
 }
 
 export const OLD_POINT_DAYS = 14;

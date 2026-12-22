@@ -481,3 +481,18 @@ button.plain { background: none; border: 0; padding: 0; font: inherit; text-alig
 .hint.basis { list-style: none; margin: -4px 0 0; padding: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .hint.basis strong { color: var(--text); }
 .notice.own-hours { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* M6 pipeline */
+.readiness-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.readiness-list .check { min-height: 38px; font-size: var(--fs-sm); }
+.readiness-list .check.done .grow { color: var(--text-2); }
+.readiness-list input:disabled { opacity: 1; }
+.opp-roles { display: flex; flex-direction: column; gap: 10px; }
+.opp-role { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.match-table td, .match-table th { padding: 6px 8px; font-size: var(--fs-sm); text-align: left; }
+.match-table { width: 100%; border-collapse: collapse; }
+.match-table tr + tr td { border-top: 1px solid var(--border); }
+.demand-bar { display: flex; gap: 4px; align-items: center; }
+.demand-bar .d { height: 8px; background: var(--warn); border-radius: 4px; }
+.demand-bar .s { height: 8px; background: var(--ok); border-radius: 4px; }
+.opp-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.opp-log li { font-size: var(--fs-sm); }

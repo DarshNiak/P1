@@ -20,6 +20,7 @@ export function search(q: string): Hit[] {
   for (const p of allPoints()) if (hit(p.title, p.detail, p.resolution, p.memberIds.map(shortName).join(' '))) out.push({ kind: 'Point', title: p.title, sub: `${p.status}${p.memberIds.length ? ' · ' + p.memberIds.map(shortName).join(', ') : ''}`, href: `#/points/${p.id}` });
   for (const w of allWins()) if (hit(w.title, w.detail, w.memberIds.map(shortName).join(' '))) out.push({ kind: 'Win', title: w.title, sub: `${w.memberIds.map(shortName).join(', ')} · ${formatDate(w.date, { year: false })}`, href: w.memberIds[0] ? `#/member/${w.memberIds[0]}` : '#/wins' });
   for (const n of allNotes()) if (hit(n.text, n.memberIds.map(shortName).join(' '))) out.push({ kind: 'Note', title: n.text.split('\n')[0].slice(0, 120), sub: `${n.memberIds.map(shortName).join(', ')} · ${formatDate(n.date, { year: false })}`, href: n.memberIds[0] ? `#/member/${n.memberIds[0]}` : '#/today' });
+  for (const o of app.repo.list('opportunity')) if (hit(o.name, o.client, o.log.map(l => l.text).join(' '))) out.push({ kind: 'Opportunity', title: o.name, sub: `${o.status}${o.client ? ' · ' + o.client : ''}`, href: `#/pipeline/${o.id}` });
   for (const o of allOneOnOnes()) if (o.withMemberId && hit(o.notes, o.summary, shortName(o.withMemberId))) out.push({ kind: '1:1', title: `1:1 with ${shortName(o.withMemberId)}`, sub: `${formatDate(o.date, { year: false })}${o.summary ? ' · ' + o.summary : ''}`, href: `#/one-on-one/${o.id}` });
   return out.slice(0, 100);
 }

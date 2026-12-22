@@ -489,6 +489,47 @@ export interface LearningLog extends BaseRecord {
   note?: string;
 }
 
+// ---- M6: pipeline & staffing (PRD §6.12)
+export type OpportunityStatus = 'heard' | 'likely' | 'confirmed' | 'staffing' | 'started' | 'lost';
+export const OPPORTUNITY_STATUS_LABELS: Record<OpportunityStatus, string> = {
+  heard: 'Heard of', likely: 'Likely', confirmed: 'Confirmed', staffing: 'Staffing', started: 'Started', lost: 'Lost',
+};
+/** Default probability when the status changes and the probability was not set by hand */
+export const STATUS_PROBABILITY: Record<OpportunityStatus, number> = { heard: 20, likely: 50, confirmed: 80, staffing: 90, started: 100, lost: 0 };
+export interface OpportunityRole { id: string; title?: string; skillIds: string[]; level: 1 | 2 | 3 | 4; count: number }
+export interface Opportunity extends BaseRecord {
+  type: 'opportunity';
+  name: string;
+  client?: string;
+  /** The stakeholder who told you */
+  sourceStakeholderId?: string;
+  /** What you learned, newest last */
+  log: { on: ISODate; text: string }[];
+  expectedStart?: ISODate;
+  weeks?: number;
+  /** 0–100 */
+  probability: number;
+  status: OpportunityStatus;
+  roles: OpportunityRole[];
+  candidateIds: string[];
+  followUpOn?: ISODate;
+  /** The project it became (status started) */
+  projectId?: string;
+}
+
+/** Readiness checklist (PRD §6.12 PIP-03, weights §11.10). `auto` items are also worked out from the data. */
+export type ReadinessItemId = 'profile' | 'skills' | 'path' | 'cert' | 'demo' | 'shadowing' | 'raised' | 'availability';
+export const READINESS_ITEMS: { id: ReadinessItemId; label: string; weight: number; auto?: string }[] = [
+  { id: 'profile', label: 'Internal profile / CV updated', weight: 10 },
+  { id: 'skills', label: 'Skills matrix filled', weight: 10, auto: 'at least 3 skills assessed' },
+  { id: 'path', label: 'Relevant learning path at 50% or more', weight: 20, auto: 'a learning path at 50%+' },
+  { id: 'cert', label: 'Certification done (or booked)', weight: 15, auto: 'a certification passed, or an exam date set' },
+  { id: 'demo', label: 'Demo / POC built and shown', weight: 15 },
+  { id: 'shadowing', label: 'Shadowing done', weight: 10 },
+  { id: 'raised', label: 'Raised with manager / staffing in the last 14 days', weight: 10, auto: 'a manager point about them in 14 days' },
+  { id: 'availability', label: 'Availability visible in the staffing tool', weight: 10 },
+];
+
 export interface RecordMap {
   settings: Settings;
   member: Member;
@@ -513,6 +554,7 @@ export interface RecordMap {
   skillAssessment: SkillAssessment;
   learningItem: LearningItem;
   learningLog: LearningLog;
+  opportunity: Opportunity;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];

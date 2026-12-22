@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, AssessSource, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -512,6 +512,31 @@ export function validateLearningLog(l: Fields<LearningLog>): string[] {
   return e;
 }
 
+const OPP_STATUS = ['heard', 'likely', 'confirmed', 'staffing', 'started', 'lost'] as const;
+export function normaliseOpportunity(r: Partial<Opportunity>): Fields<Opportunity> {
+  const status = oneOf(r.status, OPP_STATUS, 'heard');
+  const p = Number(r.probability);
+  const w = Number(r.weeks);
+  const roles = (Array.isArray(r.roles) ? r.roles : []).slice(0, 12).map((x: any, i: number) => ({
+    id: str(x?.id, 40) || `r${i + 1}`, title: optStr(x?.title, 80), skillIds: ids(x?.skillIds, 12),
+    level: (Math.min(4, Math.max(1, Math.round(Number(x?.level) || 3)))) as 1 | 2 | 3 | 4,
+    count: Math.min(20, Math.max(1, Math.round(Number(x?.count) || 1))),
+  }));
+  const log = (Array.isArray(r.log) ? r.log : []).filter(l => isValidISODate(l?.on) && typeof l?.text === 'string' && l.text.trim())
+    .map(l => ({ on: l.on, text: l.text.trim().slice(0, 2000) })).sort((a, b) => a.on.localeCompare(b.on)).slice(-200);
+  return {
+    name: str(r.name, 120), client: optStr(r.client, 120), sourceStakeholderId: optStr(r.sourceStakeholderId, 64), log,
+    expectedStart: optDate(r.expectedStart), weeks: Number.isFinite(w) && w > 0 ? Math.min(520, Math.round(w)) : undefined,
+    probability: Number.isFinite(p) ? Math.min(100, Math.max(0, Math.round(p))) : 20, status, roles,
+    candidateIds: ids(r.candidateIds, 30), followUpOn: optDate(r.followUpOn), projectId: optStr(r.projectId, 64),
+  };
+}
+export function validateOpportunity(o: Fields<Opportunity>): string[] {
+  const e: string[] = [];
+  if (!o.name) e.push('Name the opportunity.');
+  return e;
+}
+
 /** Normalise + validate any known record. Unknown types (from a newer app) pass through untouched. */
 export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[] } {
   if (r.deletedAt) return { record: r, errors: [] }; // tombstones are not validated
@@ -539,6 +564,7 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'skillAssessment': { const f = normaliseAssessment(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAssessment(f) }; }
     case 'learningItem': { const f = normaliseLearningItem(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningItem(f) }; }
     case 'learningLog': { const f = normaliseLearningLog(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningLog(f) }; }
+    case 'opportunity': { const f = normaliseOpportunity(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOpportunity(f) }; }
     case 'nudgeState': { const f = normaliseNudgeState(r); return { record: { ...base, ...f } as AnyRecord, errors: f.key ? [] : ['Missing key.'] }; }
     default: return { record: r, errors: [] };
   }

@@ -55,7 +55,19 @@ levels 0–4 with a target and date, a matrix on a PC and one person at a time o
 paths (three templates: ABAP → ABAP Cloud & CAP, new to SAP → CAP, the lead), hours logged from the page, quick
 capture or the 1:1, pace over 4 weeks, ETA, stalled learning, certifications, a weekly target (higher on bench).
 Nudges: goal off track, learning stalled, no active goal.
-Next: M6 (pipeline & staffing).
+
+**M6 (pipeline & staffing) built, v0.7.0.** Pipeline of opportunities (status, probability that follows the status,
+expected start and duration, who told you, needed roles with skills, level and head count, candidates, a dated log of
+what you learned, next follow-up). The manager log ("what did I learn about upcoming work?", also in quick capture as
+*Pipeline news*) adds a line to an opportunity or creates one, and can add a point for your manager. Each role ranks
+your people by skill fit (§11.11) and availability (at most 50 % allocated in the start weeks), shows skill gaps and
+plans learning for them in one tap. A readiness score per person (0–100, the §11.10 checklist; skills, a learning path
+at 50 %+, a certification and a recent manager point tick themselves) on the profile and in the 1:1. The bench board
+shows who is on the bench, for how long, their readiness, what is missing and matching opportunities, with *Ask my
+manager* (a concrete manager point; the person becomes a candidate). Demand vs supply shows which skills open
+opportunities need against people at level 3+. Nudges: raise bench staffing (R03), opportunity without a candidate
+(R11), skill in demand with few people ready (R13). The manager prep pack lists staffing asks and pipeline questions.
+Next: M7 (reports).
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

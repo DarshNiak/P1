@@ -1,10 +1,12 @@
 // Lead Coach calculations (PRD §6.17): the weekly habits scorecard, the manager 1:1 prep pack, and the
 // text the app writes for you (1:1 follow-up, thanks message, agenda).
 import { addDays, daysBetween, formatDate, type ISODate } from '../dates';
-import type { Member, OneOnOne, OpenPoint, Stakeholder, Win } from '../model/types';
+import { OPPORTUNITY_STATUS_LABELS, type Member, type OneOnOne, type OpenPoint, type Stakeholder, type Win } from '../model/types';
+import { BENCH_PCT, weekAlloc } from './alloc';
+import { bestFit, isOpenOpp, readiness } from './pipeline';
 import {
   MANAGER_FOLLOW_UP_DAYS, ONE_ON_ONE_GRACE, daysWithoutUpdate, isManagerPoint, isOpen, isPromise, managerIds, oneOnOneTiming,
-  sortPoints, type TeamData,
+  sortPoints, weekStartOf, type TeamData,
 } from './people';
 
 export interface Habit { id: string; label: string; auto: boolean; done: boolean; detail?: string }
@@ -103,11 +105,26 @@ export function managerPrep(d: TeamData): { title: string; lines: string[] }[] {
   }
   return [
     { title: 'Open points for my manager', lines: open.map(p => `${p.title}${p.memberIds.length ? ` (${p.memberIds.map(name).filter(Boolean).join(', ')})` : ''} · ${daysBetween(p.createdAt.slice(0, 10), d.today)} d open${p.due ? ` · due ${formatDate(p.due, { year: false })}` : ''}`) },
-    { title: 'Staffing asks', lines: d.members.filter(m => m.track === 'new-to-sap').map(m => `${name(m.id)}: ready for … from … (add readiness and a concrete ask)`) },
+    { title: 'Staffing asks', lines: staffingAsks(d, mgr, name) },
+    { title: 'Pipeline questions', lines: (d.pipeline?.opportunities ?? []).filter(isOpenOpp)
+      .sort((a, b) => (a.expectedStart ?? '9999').localeCompare(b.expectedStart ?? '9999'))
+      .map(o => `Any news on ${o.name}? (${OPPORTUNITY_STATUS_LABELS[o.status].toLowerCase()}${o.expectedStart ? `, start ${formatDate(o.expectedStart, { year: false })}` : ''}${o.roles.length && !o.candidateIds.length ? ', no candidate yet' : o.candidateIds.length ? `, proposing ${o.candidateIds.map(name).filter(Boolean).join(', ')}` : ''})`) },
     { title: 'Wins to mention', lines: wins.map(w => `${w.memberIds.map(name).filter(Boolean).join(', ')}: ${w.title}`) },
     { title: 'Risks', lines: risks },
     { title: 'What I need', lines: ['Decisions or support I need: …'] },
   ];
+}
+
+/** Bench members with readiness and the best matching opportunity (PIP-04 in the prep pack). */
+function staffingAsks(d: TeamData, mgr: Set<string>, name: (id: string) => string): string[] {
+  if (!d.alloc || !d.growth) return [];
+  const ws = weekStartOf(d.today, d.settings.weekStart);
+  const opps = (d.pipeline?.opportunities ?? []).filter(isOpenOpp);
+  return d.members.filter(m => !m.isMe && weekAlloc(m, ws, d.alloc!).confirmed < BENCH_PCT).map(m => {
+    const r = readiness(m, d.today, { growth: d.growth!, points: d.points, managers: mgr });
+    const best = opps.map(o => ({ o, fit: o.candidateIds.includes(m.id) ? 101 : bestFit(m.id, o, d.growth!.assessments) })).filter(x => x.fit >= 50).sort((a, b) => b.fit - a.fit)[0];
+    return `${name(m.id)}: on bench, readiness ${r.score}/100${best ? `; propose for ${best.o.name}${best.o.expectedStart ? ` from ${formatDate(best.o.expectedStart, { year: false })}` : ''}` : '; what is coming up that fits?'}`;
+  });
 }
 
 export function prepText(sections: { title: string; lines: string[] }[]): string {

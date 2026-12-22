@@ -14,6 +14,7 @@ import { app, run, stakeholders } from '../../app/state';
 import { Avatar, Card, Empty } from '../../ui/bits';
 import { confirmDialog } from '../../ui/dialog';
 import { Area, DateField, NumberField } from '../../ui/form';
+import { MemberReadiness } from '../pipeline/Readiness';
 import { Icon } from '../../ui/icons';
 import { Scale } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
@@ -232,6 +233,7 @@ function Context({ m, o }: { m: Member; o: OneOnOne }) {
           ))}</ul>
         </Card>
       )}
+      <MemberReadiness m={m} compact />
       <Card title="Last 1:1s">
         {past.length === 0 ? <p class="muted small">This is the first one.</p> : (
           <ul class="list">{past.map(p => (

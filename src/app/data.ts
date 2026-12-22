@@ -3,7 +3,8 @@ import { todayISO } from '../core/dates';
 import type { AllocCtx } from '../core/calc/alloc';
 import type { GrowthCtx } from '../core/calc/goals';
 import type { CoverageCtx } from '../core/calc/leave';
-import type { TeamData } from '../core/calc/people';
+import { managerIds, type TeamData } from '../core/calc/people';
+import type { StaffingCtx } from '../core/calc/pipeline';
 import type { Member, Note, OneOnOne, OpenPoint, Win } from '../core/model/types';
 import { app, calendars, lastExportAt, me, members, settings, stakeholders } from './state';
 import { syncView } from './sync';
@@ -43,6 +44,11 @@ export function growthCtx(): GrowthCtx {
     items: app.repo.list('learningItem'), logs: app.repo.list('learningLog'), wins: app.repo.list('win'),
   };
 }
+/** Staffing context for readiness (growth, manager points). */
+export function staffingCtx(): StaffingCtx {
+  return { growth: growthCtx(), points: allPoints(), managers: managerIds(stakeholders()) };
+}
+export const allOpportunities = () => app.repo.list('opportunity');
 export const allSkills = () => app.repo.list('skill').slice().sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 
 export function teamData(now = new Date()): TeamData {
@@ -69,5 +75,6 @@ export function teamData(now = new Date()): TeamData {
     dutyDays: app.repo.list('dutyDay'),
     timesheetChecks: app.repo.list('timesheetCheck'),
     growth: growthCtx(),
+    pipeline: { opportunities: app.repo.list('opportunity'), skills: app.repo.list('skill') },
   };
 }
