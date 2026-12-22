@@ -21,7 +21,7 @@ export interface ApplyOptions { undoable?: boolean; src?: string }
 interface UndoEntry { label: string; before: Map<string, AnyRecord | undefined> }
 
 const BASE_KEYS = ['id', 'type', 'createdAt', 'updatedAt', 'rev', 'deletedAt', 'dev', 'src'] as const;
-function stripBase(r: AnyRecord): Record<string, unknown> {
+export function stripBase(r: AnyRecord): Record<string, unknown> {
   const o: Record<string, unknown> = { ...r };
   for (const k of BASE_KEYS) delete o[k];
   return o;

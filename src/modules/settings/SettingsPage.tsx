@@ -8,7 +8,8 @@ import { safetySnapshot } from '../../core/io/snapshots';
 import type { SnapshotInfo } from '../../core/db/backend';
 import { SETTINGS_ID } from '../../core/model/types';
 import { density, setDensity, setTextSize, setTheme, textSize, theme } from '../../app/prefs';
-import { app, calendars, lastExportAt, run, settings } from '../../app/state';
+import { app, calendars, lastExportAt, members, run, settings } from '../../app/state';
+import { stripBase } from '../../core/commands/commands';
 import { checkForUpdate } from '../../app/update';
 import { Card } from '../../ui/bits';
 import { confirmDialog } from '../../ui/dialog';
@@ -30,10 +31,17 @@ export function TeamSettings() {
   const dirty = f.teamName !== s.teamName || f.workingDays.join() !== s.workingDays.join() || f.hoursPerDay !== s.hoursPerDay || f.weekStart !== String(s.weekStart) || f.defaultCalendarId !== (s.defaultCalendarId ?? '') || f.countMeInMetrics !== s.countMeInMetrics;
   const save = async (e: Event) => {
     e.preventDefault();
-    const res = await run('Saved team settings', () => app.cmd.upsert('settings', SETTINGS_ID, {
+    const fields = {
       teamName: f.teamName, workingDays: f.workingDays, hoursPerDay: f.hoursPerDay, weekStart: Number(f.weekStart) as 0 | 1 | 6,
       defaultCalendarId: f.defaultCalendarId || undefined, countMeInMetrics: f.countMeInMetrics,
-    }, 'Saved team settings'));
+    };
+    // people whose own hours per day were the old team value follow the team to the new one
+    const follow = f.hoursPerDay !== s.hoursPerDay ? members().filter(m => m.hoursPerDay !== undefined && m.hoursPerDay === s.hoursPerDay) : [];
+    const label = follow.length ? `Saved team settings · ${follow.length === 1 ? follow[0].shortName || follow[0].name : `${follow.length} people`} now on ${f.hoursPerDay} h` : 'Saved team settings';
+    const res = await run(label, () => app.cmd.apply(label, [
+      { id: SETTINGS_ID, type: 'settings', next: { ...(app.repo.find('settings', SETTINGS_ID) ? stripBase(app.repo.find('settings', SETTINGS_ID)!) : {}), ...fields } },
+      ...follow.map(m => ({ id: m.id, type: 'member' as const, next: { ...stripBase(m), hoursPerDay: undefined } })),
+    ]));
     setProblems(res.ok ? [] : res.problems);
   };
   return (
@@ -46,12 +54,27 @@ export function TeamSettings() {
           <NumberField label="Hours per day" value={f.hoursPerDay} set={v => set('hoursPerDay', v)} min={1} max={24} step={0.5} />
           <Select label="Week starts on" value={f.weekStart} set={v => set('weekStart', v)} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }, { value: '6', label: 'Saturday' }]} />
         </div>
+        <OwnHours team={s.hoursPerDay} />
         <Select label="Default holiday calendar" value={f.defaultCalendarId} set={v => set('defaultCalendarId', v)}
           options={[{ value: '', label: 'None' }, ...calendars().map(c => ({ value: c.id, label: c.name }))]} />
         <Check checked={f.countMeInMetrics} set={v => set('countMeInMetrics', v)}>Count me in team numbers (utilization, bench, …)</Check>
         <div class="actions end"><button type="submit" class="btn primary" disabled={!dirty}>Save</button></div>
       </form>
     </Card>
+  );
+}
+
+/** People with their own hours per day: they do not follow the team setting. */
+function OwnHours({ team }: { team: number }) {
+  const own = members().filter(m => m.hoursPerDay !== undefined && m.hoursPerDay !== team);
+  if (!own.length) return null;
+  const useTeam = () => run(`${own.length === 1 ? own[0].shortName || own[0].name : `${own.length} people`} now on the team's ${team} h`,
+    () => app.cmd.apply('Use the team hours', own.map(m => ({ id: m.id, type: 'member' as const, next: { ...stripBase(m), hoursPerDay: undefined } }))));
+  return (
+    <div class="notice small own-hours">
+      <span class="grow">Own hours per day (these people do not follow the {team} h above): {own.map(m => `${m.shortName || m.name} ${m.hoursPerDay} h`).join(', ')}.</span>
+      <button type="button" class="btn sm" onClick={useTeam}>Use {team} h for {own.length === 1 ? 'them' : 'all of them'}</button>
+    </div>
   );
 }
 

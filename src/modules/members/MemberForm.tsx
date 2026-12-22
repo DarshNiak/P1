@@ -58,7 +58,9 @@ export function MemberForm({ member, isMe, onClose, onSaved }: { member?: Member
     const fields: Partial<Member> = {
       name: f.name, shortName: f.shortName || defaultShortName(f.name), role: f.role, level: f.level,
       track: f.trackSel === 'custom' ? f.trackCustom || 'Other' : f.trackSel,
-      location: f.location, holidayCalendarId: f.holidayCalendarId || undefined, hoursPerDay: f.hoursPerDay,
+      location: f.location, holidayCalendarId: f.holidayCalendarId || undefined,
+      // the same as the team means "follow the team" (so a later team change applies)
+      hoursPerDay: f.hoursPerDay === team.hoursPerDay ? undefined : f.hoursPerDay,
       oneOnOneCadenceDays: f.oneOnOneCadenceDays, colour: f.colour,
       joinedCompanyOn: f.joinedCompanyOn, joinedTeamOn: f.joinedTeamOn, sapSince: f.sapSince,
       employeeId: f.employeeId, email: f.email, aliases: splitList(f.aliases), tags: splitList(f.tags),
@@ -103,7 +105,7 @@ export function MemberForm({ member, isMe, onClose, onSaved }: { member?: Member
           <Select label="Holiday calendar" value={f.holidayCalendarId} set={v => set('holidayCalendarId', v)}
             options={[{ value: '', label: cals.length ? 'None' : 'No calendars yet (add under Holidays)' }, ...cals.map(c => ({ value: c.id, label: c.name }))]} />
           <div class="row2">
-            <NumberField label="Hours per day" value={f.hoursPerDay} set={v => set('hoursPerDay', v)} min={1} max={24} step={0.5} placeholder={`Team: ${team.hoursPerDay}`} />
+            <NumberField label="Hours per day" value={f.hoursPerDay} set={v => set('hoursPerDay', v)} min={1} max={24} step={0.5} placeholder={`Team: ${team.hoursPerDay}`} hint="Leave empty to follow the team setting." />
             {!isMe && !member?.isMe && <NumberField label="1:1 every (days)" value={f.oneOnOneCadenceDays} set={v => set('oneOnOneCadenceDays', v ?? 14)} min={1} max={120} />}
           </div>
           <ColourPicker value={f.colour} set={v => set('colour', v)} />

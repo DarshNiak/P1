@@ -77,12 +77,41 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await d.screenshot({ path: path.join(OUT, 'manual-desktop-2-grid.png') });
 
-  // ---------- hours per week: the % follows the team's (or the person's own) hours per day
+  // ---------- hours per day: a person's own value, the team setting, and people following a team change
+  const editHours = async (name, v) => {
+    await d.goto(URL + '#/allocation');
+    const href = await d.locator(`table.agrid a[title="${name}"]`).getAttribute('href');
+    await d.goto(URL + '#/member/' + href.split('/').pop());
+    await d.getByRole('button', { name: 'Edit', exact: true }).click();
+    await sheet.getByLabel('Hours per day').fill(v);
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await d.getByText(/^Saved /).first().waitFor();
+  };
+  await editHours('Test Member C', '7');
   await d.goto(URL + '#/settings');
   const teamCard = d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'Team', exact: true }) });
-  await teamCard.getByLabel('Hours per day').fill('9');
-  await teamCard.getByRole('button', { name: 'Save' }).click();
-  await d.getByText('Saved team settings').waitFor();
+  await teamCard.getByLabel('Hours per day').waitFor();
+  check(await teamCard.getByText('Own hours per day (these people do not follow the 8 h above): Test 7 h.').isVisible(), 'settings lists people with their own hours');
+  const setTeamHours = async (v) => {
+    await teamCard.getByLabel('Hours per day').fill(v);
+    await teamCard.getByRole('button', { name: 'Save' }).click();
+    await d.getByText(/^Saved team settings/).first().waitFor();
+    await d.waitForTimeout(300);
+  };
+  await setTeamHours('7');
+  check(await teamCard.locator('.own-hours').count() === 0, 'own 7 h = team 7 h: nothing to list');
+  await setTeamHours('9');
+  check(await d.getByText('Saved team settings · Test now on 9 h').count() > 0, 'C was on the old team value, so follows the team to 9 h');
+  check(await teamCard.locator('.own-hours').count() === 0, 'nobody left with own hours');
+  await editHours('Test Member A', '9');
+  await editHours('Test Member B', '8');
+  await d.goto(URL + '#/settings');
+  await teamCard.getByText('Test 8 h.').waitFor();
+  check(!(await teamCard.locator('.own-hours').innerText()).includes('9 h,'), 'typing the team value in a profile stores no own value');
+  await d.screenshot({ path: path.join(OUT, 'manual-desktop-4-own-hours.png') });
+  await teamCard.getByRole('button', { name: 'Use 9 h for them' }).click();
+  await d.getByText('Test now on the team\'s 9 h').waitFor();
+  check(await teamCard.locator('.own-hours').count() === 0, 'one tap puts them on the team hours');
   await d.goto(URL + '#/allocation/manual');
   await d.getByRole('heading', { name: 'Enter allocation' }).waitFor();
   await d.getByRole('button', { name: 'Add allocation', exact: true }).click();
