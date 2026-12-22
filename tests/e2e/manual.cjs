@@ -101,12 +101,12 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
   await setTeamHours('7');
   check(await teamCard.locator('.own-hours').count() === 0, 'own 7 h = team 7 h: nothing to list');
   await setTeamHours('9');
-  check(await d.getByText('Saved team settings · Test now on 9 h').count() > 0, 'C was on the old team value, so follows the team to 9 h');
+  check(await d.getByText('Saved team settings · Test now on 9 h').first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'C was on the old team value, so follows the team to 9 h');
   check(await teamCard.locator('.own-hours').count() === 0, 'nobody left with own hours');
   await editHours('Test Member A', '9');
   await editHours('Test Member B', '8');
   await d.goto(URL + '#/settings');
-  await teamCard.getByText('Test 8 h.').waitFor();
+  await teamCard.getByText('Test 8 h.').waitFor({ timeout: 10000 });
   check(!(await teamCard.locator('.own-hours').innerText()).includes('9 h,'), 'typing the team value in a profile stores no own value');
   await d.screenshot({ path: path.join(OUT, 'manual-desktop-4-own-hours.png') });
   await teamCard.getByRole('button', { name: 'Use 9 h for them' }).click();

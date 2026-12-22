@@ -29,6 +29,7 @@ import { activeGoals, goalView } from '../../core/calc/goals';
 import { growthCtx } from '../../app/data';
 import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
 import { LogForm } from '../learning/forms';
+import { ProjectsCard, ProjectsDone } from './Projects';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -105,7 +106,11 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
     const cur = app.repo.find('oneOnOne', latest.current.id);
     if (cur && cur.status === 'draft' && notesRef.current !== saved.current) void patch(cur, { notes: notesRef.current });
   }, []);
-  const flush = async () => { if (notes !== saved.current) { saved.current = notes; await patch(latest.current, { notes }); } };
+  const projectFlush = useRef(new Map<string, () => Promise<void>>()).current;
+  const flush = async () => {
+    for (const f of [...projectFlush.values()]) await f();
+    if (notes !== saved.current) { saved.current = notes; await patch(app.repo.find('oneOnOne', o.id) ?? latest.current, { notes }); }
+  };
 
   const points = allPoints();
   const carried = pointsOfMember(points, m.id).filter(p => isOpen(p) || o.closedIds.includes(p.id)).filter(p => !o.createdIds.includes(p.id)).sort(sortPoints);
@@ -178,6 +183,8 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
               </ul>
             )}
           </Card>
+
+          <ProjectsCard o={o} m={m} flushers={projectFlush} />
 
           <Card title="Pulse">
             <div class="stack">
@@ -322,6 +329,7 @@ function DoneView({ o, m }: { o: OneOnOne; m: Member }) {
       {(P.mood || P.workload || P.stress) && (
         <Card title="Pulse"><p style={{ margin: 0 }}>{P.mood ? `Mood ${PULSE_FACES[P.mood - 1]} ` : ''}{P.workload ? ` · Workload ${P.workload}/5` : ''}{P.stress ? ` · Stress ${P.stress}/5` : ''}{P.actualHours !== undefined ? ` · ${P.actualHours} h last week` : ''}</p></Card>
       )}
+      <ProjectsDone o={o} />
       <Card title="Notes">{o.notes ? <pre class="msg">{o.notes}</pre> : <p class="muted small">No notes.</p>}</Card>
       {o.summary && <Card title="Summary"><p style={{ margin: 0 }}>{o.summary}</p></Card>}
       <Card title="Follow-up message"><pre class="msg">{msg}</pre><div class="actions"><button class="btn" onClick={() => copyText(msg, 'Follow-up copied')}><Icon name="copy" />Copy</button></div></Card>

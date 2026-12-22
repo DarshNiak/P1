@@ -151,6 +151,28 @@ async function realPlan(d) {
   check(planTxt.includes('  - Client Run: backup Ravi (Basis team)') && planTxt.includes('  - Client Run: backup Test'), `copied plan lists the backups (${JSON.stringify(planTxt.split('\n').slice(0, 7))})`);
   await d.screenshot({ path: path.join(OUT, 'm10-coverage-backups.png'), fullPage: true });
 
+  // ---------- 1:1: a Projects card per allocated project, carried to the next 1:1
+  const oneOnOne = async () => {
+    await d.evaluate(() => { location.hash = '#/one-on-one'; });
+    await d.getByRole('link', { name: /Test Member A/ }).first().click();
+    await d.getByRole('heading', { name: /^1:1 with / }).waitFor();
+    return d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'Projects', exact: true }) });
+  };
+  let projCard = await oneOnOne();
+  check(await seen(projCard.getByText('Client Run')) && await seen(projCard.getByText(/100% · until 30 Jun/)), '1:1 lists the allocated project with share and end date');
+  await projCard.getByRole('radiogroup', { name: 'How is Client Run going' }).getByRole('radio', { name: 'Some concerns' }).click();
+  await projCard.getByLabel('Notes on Client Run').fill('Too many tickets from the client');
+  await projCard.screenshot({ path: path.join(OUT, 'm10-1on1-projects.png') });
+  await d.getByRole('button', { name: 'Finish 1:1' }).click();
+  check(await seen(sheet.getByText(/1 with concerns/)), 'the summary flags the project with concerns');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await d.waitForURL(/#\/member\//);
+  projCard = await oneOnOne();
+  check(await seen(projCard.getByText(/Last 1:1 .*Some concerns · Too many tickets from the client/)), 'the next 1:1 shows what was said last time');
+  await d.getByRole('button', { name: 'Discard' }).click();
+  await d.getByRole('button', { name: 'Discard' }).last().click();
+  await d.waitForURL(/#\/one-on-one$/);
+
   // ---------- work from home: usual days, a swap for one week, temporary WFH, in the office instead
   await d.evaluate(() => { location.hash = '#/team'; });
   await d.locator('main .name').filter({ hasText: /Test Member A$/ }).first().click();

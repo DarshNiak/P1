@@ -153,7 +153,13 @@ export interface OneOnOne extends BaseRecord {
   closedIds: string[];
   nextDate?: ISODate;
   summary?: string;
+  /** Per allocated project: how it is going for them and what was said */
+  projects?: ProjectCheck[];
 }
+
+export type ProjectHealth = 'good' | 'concern' | 'risk';
+export const PROJECT_HEALTH_LABELS: Record<ProjectHealth, string> = { good: 'On track', concern: 'Some concerns', risk: 'At risk' };
+export interface ProjectCheck { projectId: string; health?: ProjectHealth; note?: string }
 
 export type WinSize = 'small' | 'medium' | 'big';
 export type WinCategory = 'learning' | 'delivery' | 'helping' | 'initiative' | 'feedback' | 'certification' | 'behaviour' | 'other';

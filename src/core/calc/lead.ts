@@ -137,6 +137,9 @@ export function oneOnOneSummary(o: OneOnOne, created: { points: number; wins: nu
   if (created.points) parts.push(`${created.points} point${created.points === 1 ? '' : 's'}`);
   if (created.wins) parts.push(`${created.wins} win${created.wins === 1 ? '' : 's'}`);
   if (closed) parts.push(`${closed} closed`);
+  const risk = (o.projects ?? []).filter(p => p.health === 'risk').length, concern = (o.projects ?? []).filter(p => p.health === 'concern').length;
+  if (risk) parts.push(`${risk} project${risk === 1 ? '' : 's'} at risk`);
+  if (concern) parts.push(`${concern} with concerns`);
   const firstLine = o.notes.split('\n').map(l => l.replace(/^[-•*]\s*/, '').trim()).find(Boolean);
   if (firstLine) parts.push(firstLine.length > 80 ? firstLine.slice(0, 79) + '…' : firstLine);
   return parts.join(' · ');

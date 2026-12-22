@@ -186,6 +186,9 @@ export function normaliseOneOnOne(r: Partial<OneOnOne>): Fields<OneOnOne> {
     closedIds: ids(r.closedIds, 200),
     nextDate: optDate(r.nextDate),
     summary: optStr(r.summary, 2000),
+    projects: Array.isArray(r.projects) && r.projects.length ? r.projects.slice(0, 40)
+      .map(p => ({ projectId: str(p?.projectId, 64), health: (['good', 'concern', 'risk'] as const).find(h => h === p?.health), note: optStr(p?.note, 4000) }))
+      .filter(p => p.projectId && (p.health || p.note)) : undefined,
   };
 }
 export function validateOneOnOne(o: Fields<OneOnOne>): string[] {

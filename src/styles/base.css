@@ -678,3 +678,7 @@ button.link:hover { color: var(--accent); text-decoration: underline; }
 .wfh-chip.office { background: var(--surface-2); color: var(--text-2); }
 span.wfh-chip { cursor: default; }
 .lv.add.wfh { color: var(--info, #0369a1); font-weight: 700; font-size: 11px; }
+/* 1:1 projects */
+.proj-check { display: flex; flex-direction: column; gap: 6px; }
+.proj-check .t { font-weight: 600; }
+.proj-check .s { font-size: var(--fs-sm); color: var(--text-2); }
