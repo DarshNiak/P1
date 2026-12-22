@@ -112,6 +112,13 @@ command palette (Ctrl/⌘+K: pages, actions, people and anything found by search
 page, ? for the list); an accessibility pass (automated axe check of 24 pages in light, dark and phone, contrast raised);
 a performance pass (the spreadsheet import and the Excel writer load on first use, team data is worked out once per change).
 
+**M10 (scenarios & smarter sync), v1.1.0.** *Scenarios*: Allocation → Scenarios. Start a "what if" from today's
+plan ("If C takes over in March"), add assignments, change or take away existing ones, and compare with the real plan
+over 12 weeks: billable utilization, allocation, bench and overload per week, per person and week by week. Nothing
+real changes until *Apply to plan* (undoable); scenario assignments never count anywhere else. *Smarter sync*: when
+the same item was changed on two devices, changes to different fields (even inside lists such as tags or goal key
+results) are merged by themselves; only the same field changed on both sides goes to *To review*, which now names it.
+
 
 ## Use
 - **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install (Android).

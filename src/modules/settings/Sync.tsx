@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME } from '../../config';
 import { formatDate } from '../../core/dates';
 import type { Conflict, Usage } from '../../core/sync/engine';
+import { clashLabel } from '../../core/sync/merge';
 import { CloudError } from '../../core/sync/firestore';
 import { MIN_PASSPHRASE, passphraseProblems } from '../../core/sync/keys';
 import { defaultIdleMin, lockConfig, lockNow, removePin, setIdle, setPin, turnOffBio, turnOnBio, validPin } from '../../app/lock';
@@ -254,15 +255,15 @@ function ConflictsCard() {
   };
   return (
     <Card title={<>To review <Chip kind="warn">{list.length}</Chip></>}>
-      <p class="muted small">These items were changed on this device and on another one before they could sync. The other device's version is in use now; yours is kept here until you choose.</p>
+      <p class="muted small">The same field of these items was changed on this device and on another one before they could sync (changes to different fields are merged by themselves). The other device's version is in use now; yours is kept here until you choose.</p>
       <ul class="list conflicts">
         {list.map(c => {
           const mine = c.mine as unknown as Record<string, unknown>, theirs = c.theirs as unknown as Record<string, unknown>;
-          const fields = diffFields(mine, theirs);
+          const fields = c.fields?.length ? [...new Set(c.fields.filter(f => f !== 'deleted').map(clashLabel))] : diffFields(mine, theirs);
           return (
             <li key={c.id}>
               <div><b>{recordName(theirs)}</b> <span class="faint small">{TYPE_LABEL[c.type] ?? c.type}</span></div>
-              <div class="faint small">Different: {fields.length ? fields.join(', ') : 'nothing visible'}{theirs.deletedAt ? ' · deleted on the other device' : ''}{mine.deletedAt ? ' · you deleted it here' : ''}</div>
+              <div class="faint small">{c.fields ? 'Changed on both devices' : 'Different'}: {fields.length ? fields.join(', ') : 'nothing visible'}{theirs.deletedAt ? ' · deleted on the other device' : ''}{mine.deletedAt ? ' · you deleted it here' : ''}</div>
               <div class="actions">
                 <button class="btn sm" onClick={() => pick(c, 'theirs')}>Keep the other version</button>
                 <button class="btn sm primary" onClick={() => pick(c, 'mine')}>Keep mine</button>

@@ -615,3 +615,15 @@ kbd { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1p
 button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
 button.link:hover { color: var(--accent); text-decoration: underline; }
 .check-list .ck { border-style: dashed; }
+/* M10 scenarios */
+.scen-stats .delta { font-size: 15px; font-weight: 650; }
+.pos { color: var(--ok, #15803d); }
+.neg { color: var(--risk, #b91c1c); }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.scen-weeks, .scen-people { border-collapse: collapse; font-size: var(--fs-sm); width: 100%; }
+.scen-weeks th, .scen-weeks td, .scen-people th, .scen-people td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.scen-weeks th[scope=row], .scen-people th[scope=row], .scen-people thead th:first-child, .scen-weeks thead th:first-child { text-align: left; }
+.scen-weeks thead th, .scen-people thead th { font-weight: 600; color: var(--text-2); font-size: var(--fs-xs); }
+.scen-weeks tr.scen th { font-weight: 600; }
+.scen-weeks td.pos, .scen-weeks td.neg { font-weight: 700; }
+.scen-people tr.changed th { font-weight: 700; }

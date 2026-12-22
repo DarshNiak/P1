@@ -59,7 +59,8 @@ export class Repo {
 
   async write(records: AnyRecord[]): Promise<void> {
     if (!records.length) return;
-    await this.backend.putMany(records);
+    const prev = new Map(records.flatMap(r => { const p = this.map.get(r.id); return p ? [[r.id, p] as [string, AnyRecord]] : []; }));
+    await this.backend.putMany(records, prev);
     for (const r of records) this.map.set(r.id, r);
     this.bump();
     this.onLocalWrite?.();

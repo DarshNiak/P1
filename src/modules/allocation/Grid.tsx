@@ -39,7 +39,7 @@ export function AllocationPage() {
     <div class="page" style={full ? { maxWidth: 1400 } : undefined}>
       <div class="page-head">
         <div class="grow"><h1>Allocation</h1>
-          <p class="muted small">{last ? `Smartsheet imported ${daysBetween(last.at.slice(0, 10), today) === 0 ? 'today' : `${daysBetween(last.at.slice(0, 10), today)} days ago`} · ` : ''}<a href="#/projects">Projects</a>{last ? <> · <a href="#/allocation/import">Import history</a></> : null}</p></div>
+          <p class="muted small">{last ? `Smartsheet imported ${daysBetween(last.at.slice(0, 10), today) === 0 ? 'today' : `${daysBetween(last.at.slice(0, 10), today)} days ago`} · ` : ''}<a href="#/projects">Projects</a> · <a href="#/allocation/scenarios">Scenarios</a>{last ? <> · <a href="#/allocation/import">Import history</a></> : null}</p></div>
         <div class="actions">
           <a class="btn primary" href="#/allocation/manual"><Icon name="edit" />Enter by hand</a>
           <a class="btn" href="#/allocation/import/new"><Icon name="upload" />Import</a>

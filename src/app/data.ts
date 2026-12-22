@@ -19,10 +19,13 @@ export const memberById = (id: string): Member | undefined => app.repo.find('mem
 export const shortName = (id: string) => { const m = memberById(id); return m ? m.shortName || m.name : 'someone'; };
 
 /** Projects, allocations and workload, for the allocation calculations. */
+/** Allocations of the real plan (not those that only exist in a what-if scenario). */
+export const realAllocations = () => app.repo.list('allocation').filter(a => !a.scenarioId);
+
 export function allocCtx(): AllocCtx {
   return {
     settings: settings(), calendars: calendars(), projects: app.repo.list('project'),
-    allocations: app.repo.list('allocation'), workloads: app.repo.list('workload'), leaves: app.repo.list('leave'),
+    allocations: realAllocations(), workloads: app.repo.list('workload'), leaves: app.repo.list('leave'),
   };
 }
 /** The allocation context plus leave and the coverage roster, for coverage and timesheets. */

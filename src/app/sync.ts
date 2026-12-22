@@ -4,6 +4,7 @@ import { signal } from '@preact/signals';
 import { DEFAULTS } from '../config';
 import { FIREBASE_CONFIG } from '../firebase-config';
 import { connectAccount, unlockWithPassphrase } from '../core/sync/account';
+import { toast } from '../ui/toast';
 import { cloudHasRecords, META, NewerAppError, SyncEngine, type Conflict, type Usage } from '../core/sync/engine';
 import { CloudError, FirestoreClient, type Session } from '../core/sync/firestore';
 import { checkKey, unlockKey, type CryptoMeta } from '../core/sync/keys';
@@ -111,8 +112,9 @@ export async function syncNow(): Promise<void> {
       if (!e) break;
       patch({ phase: 'syncing' });
       try {
-        await e.syncOnce();
+        const r = await e.syncOnce();
         patch({ phase: 'synced', message: '', lastSyncAt: new Date().toISOString() });
+        if (r.merged) toast(r.merged === 1 ? 'Merged a change made on another device' : `Merged ${r.merged} changes made on another device`);
       } catch (err) {
         onError(err);
         break;

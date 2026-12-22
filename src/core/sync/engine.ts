@@ -4,8 +4,9 @@
 //   push   outbox → commit (≤ 500, atomic), each write with a precondition on the last cloud updateTime we saw;
 //          if one fails the commit is refused: pull (which settles conflicts) and retry, then one by one
 //   pull   runQuery ordered by (u, name) from a saved cursor (with a 30 s overlap), decrypt, apply
-//   conflicts  a record changed here (still in the outbox) and in the cloud: the cloud version wins and ours
-//              is kept as a conflicted copy for the Sync center (keep mine / keep theirs).
+//   conflicts  a record changed here (still in the outbox) and in the cloud: merged field by field over the last
+//              version both had (merge.ts); only when the same field changed on both sides does the cloud version
+//              win, with ours kept as a conflicted copy for the Sync center (keep mine / keep theirs).
 import { SCHEMA_VERSION } from '../../config';
 import type { Backend } from '../db/backend';
 import type { Repo } from '../db/repo';
@@ -14,15 +15,16 @@ import type { AnyRecord } from '../model/types';
 import { checkRecord, isRecordShape } from '../model/validate';
 import { CloudError, fs, read, type FirestoreClient, type FsDoc, type FsWrite } from './firestore';
 import { openRecord, sealRecord, type CryptoMeta } from './keys';
+import { mergeRecords } from './merge';
 
 export const BATCH = 500;
 const OVERLAP_MS = 30_000;
 
-export interface Conflict { id: string; type: string; at: string; mine: AnyRecord; theirs: AnyRecord }
+export interface Conflict { id: string; type: string; at: string; mine: AnyRecord; theirs: AnyRecord; /** fields changed on both sides */ fields?: string[] }
 export interface Usage { day: string; reads: number; writes: number }
 export interface Cursor { u: string; name: string }
 
-export interface SyncResult { pulled: number; pushed: number; conflicts: number; skipped: number }
+export interface SyncResult { pulled: number; pushed: number; conflicts: number; skipped: number; merged: number }
 
 /** How to treat records that exist both here and in the cloud on the first pull after joining. */
 export type JoinMode = 'normal' | 'merge-newer';
@@ -32,7 +34,7 @@ export class NewerAppError extends Error {
 }
 
 export const META = {
-  cursor: 'sync.cursor', conflicts: 'sync.conflicts', usage: 'sync.usage', lastSync: 'sync.lastSyncAt',
+  cursor: 'sync.cursor', conflicts: 'sync.conflicts', usage: 'sync.usage', lastSync: 'sync.lastSyncAt', merged: 'sync.merged',
 } as const;
 
 export function recordDocFields(sealed: { c: string; iv: string }, r: AnyRecord) {
@@ -59,10 +61,10 @@ export class SyncEngine {
 
   /** Pull, then push; a rejected precondition means someone else wrote first, so pull and push again (max 3 rounds). */
   async syncOnce(): Promise<SyncResult> {
-    const res: SyncResult = { pulled: 0, pushed: 0, conflicts: 0, skipped: 0 };
+    const res: SyncResult = { pulled: 0, pushed: 0, conflicts: 0, skipped: 0, merged: 0 };
     for (let round = 0; round < 3; round++) {
       const p = await this.pull();
-      res.pulled += p.pulled; res.conflicts += p.conflicts; res.skipped += p.skipped;
+      res.pulled += p.pulled; res.conflicts += p.conflicts; res.skipped += p.skipped; res.merged += p.merged;
       const q = await this.push(round === 2);
       res.pushed += q.pushed;
       if (!q.retry) break;
@@ -73,8 +75,8 @@ export class SyncEngine {
   }
 
   // ---------------- pull
-  async pull(): Promise<{ pulled: number; conflicts: number; skipped: number }> {
-    const out = { pulled: 0, conflicts: 0, skipped: 0 };
+  async pull(): Promise<{ pulled: number; conflicts: number; skipped: number; merged: number }> {
+    const out = { pulled: 0, conflicts: 0, skipped: 0, merged: 0 };
     let cursor = await this.backend.getMeta<Cursor>(META.cursor);
     let first = true;
     for (let page = 0; page < 200; page++) {
@@ -94,7 +96,7 @@ export class SyncEngine {
       await this.count(Math.max(1, docs.length), 0);
       if (docs.length) {
         const r = await this.applyDocs(docs);
-        out.pulled += r.applied; out.conflicts += r.conflicts; out.skipped += r.skipped;
+        out.pulled += r.applied; out.conflicts += r.conflicts; out.skipped += r.skipped; out.merged += r.merged;
         const last = docs[docs.length - 1];
         const lastU = read.time(last.fields.u);
         if (lastU && (!cursor || lastU > cursor.u || (lastU === cursor.u && last.name > cursor.name))) cursor = { u: lastU, name: last.name };
@@ -105,10 +107,11 @@ export class SyncEngine {
     return out;
   }
 
-  private async applyDocs(docs: FsDoc[]): Promise<{ applied: number; conflicts: number; skipped: number }> {
+  private async applyDocs(docs: FsDoc[]): Promise<{ applied: number; conflicts: number; skipped: number; merged: number }> {
     const known = await this.backend.syncKnown();
     const pending = new Map(await this.backend.outboxEntries());
-    const write: AnyRecord[] = [], seen: [string, string][] = [], drop: string[] = [];
+    const bases = await this.backend.syncBases();
+    const write: AnyRecord[] = [], seen: [string, string][] = [], drop: string[] = [], merged: AnyRecord[] = [];
     const conflicts: Conflict[] = [];
     let skipped = 0;
     for (const d of docs) {
@@ -130,15 +133,20 @@ export class SyncEngine {
           // first sync of a device that already had data: newer change wins, no conflict copies
           if (local.updatedAt >= rec.updatedAt) continue; // ours stays queued and is pushed over the cloud copy
         } else {
-          conflicts.push({ id, type: rec.type, at: new Date(this.now()).toISOString(), mine: local, theirs: rec });
+          const base = bases.get(id);
+          const m = base ? mergeRecords(base, local, rec, new Date(this.now()).toISOString()) : undefined;
+          if (m?.ok && m.merged && !checkRecord(m.merged).errors.length) merged.push(checkRecord(m.merged).record);
+          else conflicts.push({ id, type: rec.type, at: new Date(this.now()).toISOString(), mine: local, theirs: rec, fields: m?.clashes });
         }
         drop.push(id);
       }
       write.push(rec);
     }
     await this.repo.applyRemote(write, seen, drop);
+    // the merged versions are local changes on top of the cloud's: queued, pushed with its updateTime as precondition
+    if (merged.length) { await this.repo.write(merged); await this.noteMerged(merged); }
     if (conflicts.length) await this.addConflicts(conflicts);
-    return { applied: write.length, conflicts: conflicts.length, skipped };
+    return { applied: write.length, conflicts: conflicts.length, skipped, merged: merged.length };
   }
 
   // ---------------- push
@@ -167,7 +175,7 @@ export class SyncEngine {
         const res = await this.client.commit(g.map(k => writes[k]));
         await this.count(0, res.ok ? g.length : 0);
         if (res.ok) {
-          await this.backend.ackOutbox(g.map((k, j) => ({ id: recs[k].id, updatedAt: recs[k].updatedAt, ut: res.updateTimes[j] })));
+          await this.backend.ackOutbox(g.map((k, j) => ({ id: recs[k].id, updatedAt: recs[k].updatedAt, ut: res.updateTimes[j], record: recs[k] })));
           pushed += g.length;
         } else if (g.length === 1 && (res.code === 5 || (res.code === 9 && !(await this.client.getDoc(this.recPath(recs[g[0]].id)))))) {
           // gone from the cloud (Firestore reports a missing document as a failed precondition): create it again
@@ -188,6 +196,13 @@ export class SyncEngine {
     const u = (await this.backend.getMeta<Usage>(META.usage)) ?? { day, reads: 0, writes: 0 };
     const cur = u.day === day ? u : { day, reads: 0, writes: 0 };
     await this.backend.setMeta(META.usage, { day, reads: cur.reads + reads, writes: cur.writes + writes });
+  }
+
+  /** The last merges, for the Sync center ("merged automatically"). */
+  private async noteMerged(list: AnyRecord[]) {
+    const at = new Date(this.now()).toISOString();
+    const cur = (await this.backend.getMeta<{ id: string; type: string; at: string }[]>(META.merged)) ?? [];
+    await this.backend.setMeta(META.merged, [...list.map(r => ({ id: r.id, type: r.type, at })), ...cur].slice(0, 30));
   }
 
   private async addConflicts(list: Conflict[]) {

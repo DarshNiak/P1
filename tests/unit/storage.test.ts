@@ -27,6 +27,29 @@ describe('IndexedDB backend', () => {
   });
 });
 
+describe('merge base', () => {
+  for (const [label, make] of [['IndexedDB', () => IdbBackend.open('tc-test-base')], ['memory', async () => new MemoryBackend()]] as const) {
+    it(`${label}: kept for the first local change of a synced record, cleared when pushed or settled`, async () => {
+      const b = await make();
+      const v1 = r('A', 'v1'), v2 = r('A', 'v2'), v3 = r('A', 'v3');
+      await b.putMany([v1]);
+      await b.putMany([v2], new Map([['A', v1]]));
+      expect((await b.syncBases()).size).toBe(0); // not known to the cloud yet: no base
+      await b.ackOutbox([{ id: 'A', updatedAt: 'x', ut: 't1', record: v2 }]);
+      expect(await b.outbox()).toEqual([]);
+      await b.putMany([{ ...v3, updatedAt: 'y' } as AnyRecord], new Map([['A', v2]]));
+      await b.putMany([{ ...v3, name: 'v4', updatedAt: 'z' } as AnyRecord], new Map([['A', v3]]));
+      expect(((await b.syncBases()).get('A') as any).name).toBe('v2'); // the first one stays
+      // pushed while a newer change waits: the pushed version becomes the base
+      await b.ackOutbox([{ id: 'A', updatedAt: 'y', ut: 't2', record: { ...v3, updatedAt: 'y' } as AnyRecord }]);
+      expect(((await b.syncBases()).get('A') as any).name).toBe('v3');
+      await b.applyRemote([], [['A', 't3']], ['A']);
+      expect((await b.syncBases()).size).toBe(0);
+      await b.destroy();
+    });
+  }
+});
+
 describe('snapshots', () => {
   it('takes one daily snapshot when data changed and keeps the newest N', async () => {
     const b = new MemoryBackend();

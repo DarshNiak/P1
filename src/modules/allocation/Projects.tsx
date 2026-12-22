@@ -15,7 +15,7 @@ export function ProjectsPage() {
   const [closed, setClosed] = useState(false);
   const today = todayISO();
   const all = app.repo.list('project').sort((a, b) => a.name.localeCompare(b.name));
-  const allocs = app.repo.list('allocation').filter(a => a.layer !== 'plan');
+  const allocs = app.repo.list('allocation').filter(a => a.layer !== 'plan' && !a.scenarioId);
   const list = all.filter(p => closed ? p.status === 'closed' : p.status === 'active');
   return (
     <div class="page">

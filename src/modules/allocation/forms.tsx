@@ -60,7 +60,11 @@ export function ProjectForm({ project, onClose, onSaved }: { project?: Project; 
   );
 }
 
-export function AllocationForm({ allocation, memberId, layer, start, onClose }: { allocation?: Allocation; memberId?: string; layer?: AllocationLayer; start?: string; onClose: () => void }) {
+/** `scenarioId`: the allocation belongs to that what-if scenario only. `replaces`: a real allocation changed in the
+ *  scenario (the form starts from it; saving hides it in the scenario and adds the changed copy). */
+export function AllocationForm({ allocation: given, memberId, layer, start, onClose, scenarioId, replaces }: { allocation?: Allocation; memberId?: string; layer?: AllocationLayer; start?: string; onClose: () => void; scenarioId?: string; replaces?: Allocation }) {
+  const allocation = given ?? replaces;
+  const inScenario = scenarioId ?? given?.scenarioId;
   const projects = app.repo.list('project').filter(p => p.status === 'active' || p.id === allocation?.projectId).sort((a, b) => a.name.localeCompare(b.name));
   const today = todayISO();
   const [f, set] = useForm({
@@ -71,17 +75,18 @@ export function AllocationForm({ allocation, memberId, layer, start, onClose }: 
     end: allocation?.end ?? addDays(start ?? today, 90),
     unit: allocation?.hoursPerWeek !== undefined && allocation.percent === undefined ? 'hours' : 'percent',
     value: allocation ? (allocation.percent ?? allocation.hoursPerWeek) : 100,
-    layer: allocation?.layer ?? layer ?? 'manual',
+    layer: (inScenario ? 'manual' : allocation?.layer ?? layer ?? 'manual') as AllocationLayer,
     confidence: allocation?.confidence ?? 'confirmed',
     role: allocation?.role ?? '',
     note: allocation?.note ?? '',
   });
   const [problems, setProblems] = useState<string[]>([]);
-  const fromSmartsheet = allocation?.layer === 'smartsheet';
+  const fromSmartsheet = allocation?.layer === 'smartsheet' && !inScenario;
   const save = async (e?: Event) => {
     e?.preventDefault();
     const n = f.memberIds.length;
-    const label = allocation ? 'Saved allocation' : f.layer === 'plan' ? 'Added to my plan' : n > 1 ? `Added ${n} allocations` : 'Added allocation';
+    const label = inScenario ? (replaces ? 'Changed in the scenario' : given ? 'Saved in the scenario' : 'Added to the scenario')
+      : allocation ? 'Saved allocation' : f.layer === 'plan' ? 'Added to my plan' : n > 1 ? `Added ${n} allocations` : 'Added allocation';
     const res = await run(label, async () => {
       let projectId = f.projectId;
       const changes = [];
@@ -96,25 +101,31 @@ export function AllocationForm({ allocation, memberId, layer, start, onClose }: 
         const fields = {
           memberId: mid, projectId, start: f.start, end: f.end, layer: f.layer, confidence: f.confidence, role: f.role, note: f.note,
           percent: f.unit === 'percent' ? f.value : undefined, hoursPerWeek: f.unit === 'hours' ? f.value : undefined,
-          batchId: allocation?.batchId,
+          batchId: inScenario ? undefined : allocation?.batchId, scenarioId: inScenario,
         };
-        changes.push({ id: allocation?.id ?? ulid(), type: 'allocation' as const, next: fields });
+        changes.push({ id: (given?.id) ?? (replaces ? ulid() : allocation?.id ?? ulid()), type: 'allocation' as const, next: fields });
+      }
+      if (replaces && scenarioId) {
+        const sc = app.repo.find('scenario', scenarioId);
+        if (sc) changes.push({ id: sc.id, type: 'scenario' as const, next: { name: sc.name, note: sc.note, status: sc.status, hiddenIds: [...new Set([...sc.hiddenIds, replaces.id])] } } as never);
       }
       return app.cmd.apply(label, changes);
     });
     if (res.ok) onClose(); else setProblems(res.problems);
   };
   const remove = async () => {
-    if (!allocation) return;
+    if (!given) return;
+    const allocation = given;
     await run('Deleted allocation', () => app.cmd.remove('allocation', allocation.id, 'Deleted allocation'));
     onClose();
   };
   return (
-    <Sheet title={allocation ? 'Allocation' : f.layer === 'plan' ? 'Add to my plan' : 'Add allocation'} onClose={onClose}
-      footer={<>{allocation && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="alloc-form" class="btn primary">Save</button></>}>
+    <Sheet title={inScenario ? (replaces ? 'Change in the scenario' : given ? 'Scenario assignment' : 'Add to the scenario') : allocation ? 'Allocation' : f.layer === 'plan' ? 'Add to my plan' : 'Add allocation'} onClose={onClose}
+      footer={<>{given && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="alloc-form" class="btn primary">Save</button></>}>
       <form id="alloc-form" class="form" onSubmit={save}>
         <Errors list={problems} />
         {fromSmartsheet && <p class="notice warn small" style={{ margin: 0 }}>From a Smartsheet import: the next import replaces changes made here.</p>}
+        {inScenario && <p class="notice small" style={{ margin: 0 }}>Only in this scenario: your real plan does not change until you apply it.</p>}
         {!memberId && !allocation && <MemberPicker label="Who (one or more)" multi value={f.memberIds} set={v => set('memberIds', v)} list={members()} />}
         <Select label="Project" value={f.projectId} set={v => set('projectId', v)} options={[...projects.map(p => ({ value: p.id, label: p.name + (p.client ? ` (${p.client})` : '') })), { value: '__new', label: '+ New project…' }]} />
         {f.projectId === '__new' && <Text label="New project name" value={f.newProject} set={v => set('newProject', v)} maxLength={120} autoFocus />}
@@ -134,7 +145,7 @@ export function AllocationForm({ allocation, memberId, layer, start, onClose }: 
             })}
           </ul>
         )}
-        {!fromSmartsheet && <div class="field"><span class="label">Kind</span><Seg label="Kind" block value={f.layer} set={v => set('layer', v as AllocationLayer)} options={[{ value: 'manual', label: 'Allocated' }, { value: 'plan', label: 'My plan / proposal' }]} />
+        {!fromSmartsheet && !inScenario && <div class="field"><span class="label">Kind</span><Seg label="Kind" block value={f.layer} set={v => set('layer', v as AllocationLayer)} options={[{ value: 'manual', label: 'Allocated' }, { value: 'plan', label: 'My plan / proposal' }]} />
           <span class="hint">{f.layer === 'plan' ? 'Your proposal: shown hatched, never counted as allocated, never overwritten by an import.' : 'Counts as allocated, like Smartsheet.'}</span></div>}
         {f.layer !== 'plan' && <Seg label="Confidence" block value={f.confidence} set={v => set('confidence', v as 'confirmed' | 'tentative')} options={[{ value: 'confirmed', label: 'Confirmed' }, { value: 'tentative', label: 'Tentative' }]} />}
         <Text label="Role (optional)" value={f.role} set={v => set('role', v)} maxLength={80} />

@@ -11,13 +11,16 @@ export interface Snapshot {
   schemaVersion: number;
   records: AnyRecord[];
 }
-export interface SyncAck { id: string; updatedAt: string; ut: string }
+export interface SyncAck { id: string; updatedAt: string; ut: string; /** the version pushed: the new base if a newer change stays queued */ record?: AnyRecord }
 export type SnapshotInfo = Omit<Snapshot, 'records'>;
 
 export interface Backend {
   loadAll(): Promise<AnyRecord[]>;
-  /** Store records and queue them for sync, in one transaction. */
-  putMany(records: AnyRecord[]): Promise<void>;
+  /** Store records and queue them for sync, in one transaction. `prev`: the versions they replace; for a record known
+   *  to the cloud that is not queued yet, the previous version is kept as the merge base (field-level merge). */
+  putMany(records: AnyRecord[], prev?: Map<string, AnyRecord>): Promise<void>;
+  /** Merge bases: record id → the last version both this device and the cloud had. */
+  syncBases(): Promise<Map<string, AnyRecord>>;
   /** Remove every record (and the outbox). */
   clearRecords(): Promise<void>;
   getMeta<T = unknown>(key: string): Promise<T | undefined>;
@@ -51,26 +54,39 @@ export class MemoryBackend implements Backend {
   meta = new Map<string, unknown>();
   out = new Map<string, string>();
   known = new Map<string, string>();
+  bases = new Map<string, AnyRecord>();
   snaps = new Map<string, Snapshot>();
   async loadAll() { return [...this.records.values()].map(clone); }
-  async putMany(rs: AnyRecord[]) { for (const r of rs) { this.records.set(r.id, clone(r)); this.out.set(r.id, r.updatedAt); } }
-  async clearRecords() { this.records.clear(); this.out.clear(); }
+  async putMany(rs: AnyRecord[], prev?: Map<string, AnyRecord>) {
+    for (const r of rs) {
+      const p = prev?.get(r.id);
+      if (p && !this.out.has(r.id) && this.known.has(r.id)) this.bases.set(r.id, clone(p));
+      this.records.set(r.id, clone(r)); this.out.set(r.id, r.updatedAt);
+    }
+  }
+  async syncBases() { return new Map([...this.bases].map(([k, v]) => [k, clone(v)])); }
+  async clearRecords() { this.records.clear(); this.out.clear(); this.bases.clear(); }
   async getMeta<T>(k: string) { return clone(this.meta.get(k)) as T | undefined; }
   async setMeta(k: string, v: unknown) { this.meta.set(k, clone(v)); }
   async outbox() { return [...this.out.keys()]; }
   async outboxEntries() { return [...this.out.entries()]; }
   async markAllPending() { for (const r of this.records.values()) this.out.set(r.id, r.updatedAt); }
-  async ackOutbox(acks: SyncAck[]) { for (const a of acks) { this.known.set(a.id, a.ut); if (this.out.get(a.id) === a.updatedAt) this.out.delete(a.id); } }
+  async ackOutbox(acks: SyncAck[]) {
+    for (const a of acks) {
+      this.known.set(a.id, a.ut);
+      if (this.out.get(a.id) === a.updatedAt) { this.out.delete(a.id); this.bases.delete(a.id); } else if (a.record) this.bases.set(a.id, clone(a.record));
+    }
+  }
   async applyRemote(rs: AnyRecord[], known: [string, string][], drop: string[]) {
     for (const r of rs) this.records.set(r.id, clone(r));
     for (const [id, ut] of known) this.known.set(id, ut);
-    for (const id of drop) this.out.delete(id);
+    for (const id of drop) { this.out.delete(id); this.bases.delete(id); }
   }
   async syncKnown() { return new Map(this.known); }
-  async clearSyncState() { this.known.clear(); }
+  async clearSyncState() { this.known.clear(); this.bases.clear(); }
   async listSnapshots() { return [...this.snaps.values()].map(({ records: _r, ...info }) => info).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
   async getSnapshot(id: string) { const s = this.snaps.get(id); return s ? clone(s) : undefined; }
   async putSnapshot(s: Snapshot) { this.snaps.set(s.id, clone(s)); }
   async deleteSnapshot(id: string) { this.snaps.delete(id); }
-  async destroy() { this.records.clear(); this.meta.clear(); this.out.clear(); this.known.clear(); this.snaps.clear(); }
+  async destroy() { this.records.clear(); this.meta.clear(); this.out.clear(); this.known.clear(); this.bases.clear(); this.snaps.clear(); }
 }

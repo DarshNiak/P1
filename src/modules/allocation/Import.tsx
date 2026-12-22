@@ -9,7 +9,7 @@ import {
 } from '../../core/import/smartsheet';
 import { readXlsx, type Sheet } from '../../core/import/xlsx';
 import { PROJECT_KIND_LABELS, type ImportBatch, type ImportMapping, type ProjectKind } from '../../core/model/types';
-import { importBatches, memberById, projectName } from '../../app/data';
+import { importBatches, memberById, projectName, realAllocations } from '../../app/data';
 import { pickFile } from '../../app/files';
 import { go } from '../../app/router';
 import { app, members, run, settings } from '../../app/state';
@@ -48,7 +48,7 @@ export function ImportWizard() {
   const table: RawTable | null = useMemo(() => (sheets[sheetIdx] ? toTable(sheets[sheetIdx].name, sheets[sheetIdx].rows) : null), [sheets, sheetIdx]);
   const parsed = useMemo(() => (table && mapping ? parseRows(table, mapping, s.weekStart) : null), [table, mapping]);
   const team = members({ withMe: true }).concat(members({ withMe: true, archived: true }));
-  const plan: ImportPlan | null = parsed ? planImport({ rows: parsed.rows, members: team, projects: app.repo.list('project'), allocations: app.repo.list('allocation'), names, ignoredNames: config?.ignoredNames ?? [] }) : null;
+  const plan: ImportPlan | null = parsed ? planImport({ rows: parsed.rows, members: team, projects: app.repo.list('project'), allocations: realAllocations(), names, ignoredNames: config?.ignoredNames ?? [] }) : null;
 
   const load = (list: Sheet[], name?: string) => {
     const tables = list.map(x => toTable(x.name, x.rows));
@@ -224,7 +224,7 @@ export function ImportWizard() {
 async function undoBatch(b: ImportBatch, then?: () => void) {
   if (!await confirmDialog({ title: 'Undo this import?', confirm: 'Undo import', body: <p>The allocation goes back to how it was before this import.</p> })) return;
   try {
-    const changes = undoImportChanges(b, { batches: app.repo.list('importBatch'), allocations: app.repo.list('allocation') }, new Date().toISOString());
+    const changes = undoImportChanges(b, { batches: app.repo.list('importBatch'), allocations: realAllocations() }, new Date().toISOString());
     const res = await run('Import undone', () => app.cmd.apply('Undid import', changes));
     if (res.ok) then?.();
   } catch (e) { toast(e instanceof Error ? e.message : String(e), { kind: 'error' }); }

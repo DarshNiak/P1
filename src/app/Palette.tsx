@@ -39,6 +39,7 @@ function commands(): Cmd[] {
     { id: 'reflection', label: 'Weekly reflection', icon: 'edit', group: 'Do', run: () => go('/lead/reflection') },
     { id: 'assess', label: 'Self-assessment', icon: 'target', group: 'Do', run: () => go('/lead/assessment') },
     { id: 'prep', label: 'Manager 1:1 prep', icon: 'clipboard', group: 'Do', run: () => go('/lead/prep') },
+    { id: 'scenario', label: 'What-if scenarios', hint: 'allocation', icon: 'layers', group: 'Do', run: () => go('/allocation/scenarios') },
     { id: 'ai', label: 'Export AI pack', icon: 'bulb', group: 'Do', run: () => go('/ai') },
     { id: 'search', label: 'Search everything', icon: 'search', group: 'Do', run: () => go('/search'), keys: '/' },
     { id: 'density', label: 'Switch Focus / Full', icon: 'focus', group: 'Do', run: () => toggleDensity(), keys: 'D' },

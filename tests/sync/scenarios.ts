@@ -93,12 +93,44 @@ export function scenarios(env: Env) {
     expect(b.repo.find('member', m.id)?.role).toBe('Set on A');
     const conflicts = (await b.backend.getMeta<Conflict[]>(META.conflicts))!;
     expect((conflicts[0].mine as Member).role).toBe('Set on B');
+    expect(conflicts[0].fields).toEqual(['role']);
     expect(await b.backend.outbox()).toEqual([]);
     // keeping mine is a normal new change, which then wins everywhere
     await b.cmd.update('member', m.id, { role: 'Set on B' });
     await b.sync();
     await a.sync();
     expect(a.repo.find('member', m.id)?.role).toBe('Set on B');
+  });
+
+  it('different fields changed on both devices: merged field by field, no conflict, both changes everywhere', async () => {
+    const email = env.email();
+    const a = await device(env, 'A'), b = await device(env, 'B');
+    await a.connect(email, 'correct horse battery', 'create');
+    const m = await a.cmd.create('member', { name: 'Asha Rao', tags: ['abap'] } as any);
+    await a.sync();
+    await b.connect(email, 'correct horse battery', 'signin');
+    await b.sync();
+    await a.cmd.update('member', m.id, { role: 'Developer', tags: ['abap', 'rap'] });
+    await b.cmd.update('member', m.id, { location: 'Pune', tags: ['abap', 'cap'] });
+    // a second change on B before syncing keeps the same base
+    await b.cmd.update('member', m.id, { notes: 'Likes demos' });
+    await a.sync();
+    const rb = await b.sync();
+    expect(rb.conflicts).toBe(0);
+    expect(rb.merged).toBe(1);
+    const mb = b.repo.find('member', m.id)!;
+    expect([mb.role, mb.location, mb.notes, mb.tags]).toEqual(['Developer', 'Pune', 'Likes demos', ['abap', 'rap', 'cap']]);
+    expect(await b.backend.outbox()).toEqual([]);
+    expect((await b.backend.syncBases()).size).toBe(0);
+    await a.sync();
+    const ma = a.repo.find('member', m.id)!;
+    expect([ma.role, ma.location, ma.notes, ma.tags]).toEqual(['Developer', 'Pune', 'Likes demos', ['abap', 'rap', 'cap']]);
+    // and the next change on A merges again from the new base
+    await a.cmd.update('member', m.id, { role: 'Lead developer' });
+    await b.cmd.update('member', m.id, { location: 'Remote' });
+    await b.sync(); await a.sync(); await b.sync();
+    expect([a.repo.find('member', m.id)!.role, a.repo.find('member', m.id)!.location]).toEqual(['Lead developer', 'Remote']);
+    expect([b.repo.find('member', m.id)!.role, b.repo.find('member', m.id)!.location]).toEqual(['Lead developer', 'Remote']);
   });
 
   it('a stale precondition is retried after a pull (no lost write)', async () => {

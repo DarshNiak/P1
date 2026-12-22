@@ -8,6 +8,7 @@ const ImportWizard = lazyView(() => import('./Import').then(m => m.ImportWizard)
 import { MemberAllocation } from './MemberAlloc';
 import { ProjectsPage } from './Projects';
 import { ManualPage } from './Manual';
+import { ScenarioPage, ScenariosPage } from './Scenarios';
 
 export const allocationModule: ModuleManifest = {
   id: 'allocation',
@@ -19,6 +20,9 @@ export const allocationModule: ModuleManifest = {
     { path: '/allocation/member/:id', view: MemberAllocation, title: p => app.repo.find('member', p.id)?.name ?? 'Allocation', back: '/allocation' },
     { path: '/allocation/manual', view: ManualPage, title: 'Enter allocation', back: '/allocation' },
     { path: '/projects', view: ProjectsPage, title: 'Projects', back: '/allocation' },
+    { path: '/allocation/scenarios', view: ScenariosPage, title: 'Scenarios', back: '/allocation' },
+    { path: '/allocation/scenarios/new', view: ScenariosPage, title: 'Scenarios', back: '/allocation' },
+    { path: '/allocation/scenarios/:id', view: ScenarioPage, title: p => app.repo.find('scenario', p.id)?.name ?? 'Scenario', back: '/allocation/scenarios' },
   ],
   nav: [{ label: 'Allocation', icon: 'grid', path: '/allocation', phone: 'more', order: 35, match: ['/projects'] }],
   todayCards: [{ id: 'allocation', order: 25, view: AllocationToday }],

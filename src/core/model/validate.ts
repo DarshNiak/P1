@@ -3,7 +3,7 @@
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -316,9 +316,13 @@ export function normaliseAllocation(r: Partial<Allocation>): Fields<Allocation> 
     percent: num(r.percent, 0, 300), hoursPerWeek: num(r.hoursPerWeek, 0, 120),
     layer: oneOf(r.layer, ['smartsheet', 'manual', 'plan'] as const, 'manual'),
     confidence: r.confidence === 'tentative' ? 'tentative' : 'confirmed',
-    batchId: optStr(r.batchId, 64), role: optStr(r.role, 80), note: optStr(r.note, 500),
+    batchId: optStr(r.batchId, 64), role: optStr(r.role, 80), note: optStr(r.note, 500), scenarioId: optStr(r.scenarioId, 64),
   };
 }
+export function normaliseScenario(r: Partial<Scenario>): Fields<Scenario> {
+  return { name: str(r.name, 120), note: optStr(r.note, 2000), hiddenIds: ids(r.hiddenIds, 2000), status: r.status === 'applied' ? 'applied' : 'open', appliedOn: optDate(r.appliedOn) };
+}
+export const validateScenario = (s: Fields<Scenario>) => (s.name ? [] : ['Name the scenario.']);
 export function validateAllocation(a: Fields<Allocation>): string[] {
   const e: string[] = [];
   if (!a.memberId) e.push('Pick a member.');
@@ -686,6 +690,7 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'reminder': { const f = normaliseReminder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReminder(f) }; }
     case 'aiExchange': { const f = normaliseAiExchange(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiExchange(f) }; }
     case 'aiSuggestion': { const f = normaliseAiSuggestion(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiSuggestion(f) }; }
+    case 'scenario': { const f = normaliseScenario(r); return { record: { ...base, ...f } as AnyRecord, errors: validateScenario(f) }; }
     case 'teamEvent': { const f = normaliseTeamEvent(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamEvent(f) }; }
     case 'buddyPair': { const f = normaliseBuddyPair(r); return { record: { ...base, ...f } as AnyRecord, errors: validateBuddyPair(f) }; }
     case 'teamIdea': { const f = normaliseTeamIdea(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamIdea(f) }; }

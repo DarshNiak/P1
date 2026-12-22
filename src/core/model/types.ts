@@ -277,6 +277,19 @@ export interface Allocation extends BaseRecord {
   batchId?: string;
   role?: string;
   note?: string;
+  /** M10: belongs to a what-if scenario only; never counted in the real plan */
+  scenarioId?: string;
+}
+
+/** M10 (ALC-10): a what-if on top of the current plan. Its own assignments are allocations with `scenarioId`;
+ *  `hiddenIds` are real allocations it takes away (removed or changed in the scenario). */
+export interface Scenario extends BaseRecord {
+  type: 'scenario';
+  name: string;
+  note?: string;
+  hiddenIds: string[];
+  status: 'open' | 'applied';
+  appliedOn?: ISODate;
 }
 
 export interface ImportBatch extends BaseRecord {
@@ -742,6 +755,7 @@ export interface RecordMap {
   buddyPair: BuddyPair;
   teamIdea: TeamIdea;
   leadAssessment: LeadAssessment;
+  scenario: Scenario;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];
