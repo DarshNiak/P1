@@ -101,7 +101,7 @@ async function addLeave(page, who, from, to) {
   // a backup from another team, by name only
   const wed = d.getByRole('group', { name: 'On duty Wed 3 Feb' });
   await wed.getByRole('button', { name: 'Someone else' }).click();
-  await d.getByLabel('Name of someone from another team, Wed 3 Feb').fill('Priya K');
+  await d.getByLabel('Name of someone from another team, On duty Wed 3 Feb').fill('Priya K');
   await d.getByRole('button', { name: 'Add', exact: true }).click();
   await wed.getByRole('button', { name: 'Priya K' }).waitFor();
   check(await wed.getByRole('button', { name: 'Priya K' }).getAttribute('aria-pressed') === 'true', 'outside person added by name on Wed');

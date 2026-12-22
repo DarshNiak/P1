@@ -1,7 +1,7 @@
 // Leave, coverage, peak periods and bridge days (PRD §6.10, §11.1, §11.4). Pure functions over the data.
 import { DEFAULTS } from '../../config';
 import { addDays, daysBetween, weekday, type ISODate } from '../dates';
-import type { DutyDay, Leave, Member, PeakPeriod, Project, Settings } from '../model/types';
+import type { DutyDay, Leave, ProjectBackup, Member, PeakPeriod, Project, Settings } from '../model/types';
 import { holidaySet, leaveFraction, workingDays, type AllocCtx } from './alloc';
 
 /** Leave of these kinds is rest (R05); sick leave is not a break. */
@@ -60,15 +60,18 @@ export interface CoverageDay {
   away: Away[];
   /** Billable projects with someone allocated that day but nobody of them at work */
   projectGaps: Project[];
+  /** Projects that lose someone that day (leave or holiday, half days too): who is out, who is still there, backups */
+  projectsOut: ProjectOut[];
   duty?: DutyDay;
 }
+export interface ProjectOut { project: Project; out: Member[]; stillIn: Member[]; backup?: ProjectBackup }
 
 export interface CoverageCtx extends AllocCtx { leaves: Leave[]; dutyDays?: DutyDay[] }
 
 export function coverageDay(date: ISODate, members: Member[], ctx: CoverageCtx, holidays = new Map(members.map(m => [m.id, holidaySet(m, ctx)]))): CoverageDay {
   const total = members.length;
   const duty = ctx.dutyDays?.find(d => d.date === date);
-  const base: CoverageDay = { date, level: 'off', pct: 0, present: 0, total, away: [], projectGaps: [], duty };
+  const base: CoverageDay = { date, level: 'off', pct: 0, present: 0, total, away: [], projectGaps: [], projectsOut: [], duty };
   if (!total || !ctx.settings.workingDays.includes(weekday(date))) return base;
   let present = 0, holidayCount = 0;
   const at = new Map<string, number>();
@@ -90,8 +93,16 @@ export function coverageDay(date: ISODate, members: Member[], ctx: CoverageCtx, 
   }
   for (const [pid, ids] of byProject) {
     const p = ctx.projects.find(x => x.id === pid);
-    if (p?.kind === 'billable' && ids.every(id => !at.get(id))) base.projectGaps.push(p);
+    if (!p) continue;
+    const out = [...new Set(ids)].filter(id => (at.get(id) ?? 1) < 1).map(id => members.find(m => m.id === id)!);
+    if (!out.length) continue;
+    const stillIn = [...new Set(ids)].filter(id => (at.get(id) ?? 0) > 0).map(id => members.find(m => m.id === id)!);
+    const backup = duty?.byProject?.find(b => b.projectId === pid && (b.memberIds.length || b.others.length));
+    base.projectsOut.push({ project: p, out, stillIn, backup });
+    // a billable project with nobody of its own at work is a gap, unless a backup is named for it
+    if (p.kind === 'billable' && ids.every(id => !at.get(id)) && !backup) base.projectGaps.push(p);
   }
+  base.projectsOut.sort((a, b) => a.project.name.localeCompare(b.project.name));
   const level = pct < min || base.projectGaps.length ? 'red' : ((present - 1) / total) * 100 < min ? 'amber' : 'ok';
   return { ...base, level, pct, present };
 }
@@ -198,6 +209,7 @@ export function dutyNames(d: DutyDay | undefined, nameOf: (id: string) => string
 /** Outside names used before, most recent first, to pick again with one tap. */
 export function knownOthers(days: DutyDay[]): string[] {
   const seen = new Map<string, string>();
-  for (const d of [...days].sort((a, b) => b.date.localeCompare(a.date))) for (const n of d.others ?? []) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
+  for (const d of [...days].sort((a, b) => b.date.localeCompare(a.date)))
+    for (const n of [...(d.others ?? []), ...(d.byProject ?? []).flatMap(b => b.others)]) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
   return [...seen.values()];
 }

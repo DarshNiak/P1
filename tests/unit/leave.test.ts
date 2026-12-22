@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { capacity, weekAlloc, weekLoad, type AllocCtx } from '../../src/core/calc/alloc';
-import { bridgeDays, coverageDay, coverageRange, leaveConflicts, leaveDays, leaveStats, periodPlan, planPeriods, redStretches, type CoverageCtx } from '../../src/core/calc/leave';
+import { bridgeDays, coverageDay, coverageRange, leaveConflicts, leaveDays, leaveStats, periodPlan, planPeriods, redStretches, type CoverageCtx, knownOthers } from '../../src/core/calc/leave';
 import { activeNudges } from '../../src/core/calc/nudges';
 import type { TeamData } from '../../src/core/calc/people';
 import { reminderEvents } from '../../src/core/calc/reminders';
@@ -68,6 +68,18 @@ describe('coverage', () => {
       allocations: [rec({ id: 'a', type: 'allocation', memberId: 'm1', projectId: 'p1', start: '2027-01-01', end: '2027-03-31', percent: 100, layer: 'smartsheet' })] });
     const d = coverageDay('2027-01-05', team, c);
     expect([d.level, d.pct, d.projectGaps.map(p => p.name)]).toEqual(['red', 80, ['S/4']]);
+  });
+  it('lists projects that lose someone; a named backup (team or outside) closes the gap', () => {
+    const allocations = [rec({ id: 'a', type: 'allocation', memberId: 'm1', projectId: 'p1', start: '2027-01-01', end: '2027-03-31', percent: 100, layer: 'smartsheet' })];
+    const c = ctx({ leaves: [leave('1', 'm1', '2027-01-05')], allocations });
+    const d = coverageDay('2027-01-05', team, c);
+    expect(d.projectsOut.map(p => [p.project.name, p.out.map(m => m.id), p.stillIn.length, p.backup])).toEqual([['S/4', ['m1'], 0, undefined]]);
+    const duty = rec({ id: 'duty-2027-01-05', type: 'dutyDay', date: '2027-01-05', memberIds: [], byProject: [{ projectId: 'p1', memberIds: [], others: ['Priya K'] }, { projectId: 'p2', memberIds: [], others: [] }] });
+    expect(duty.byProject).toEqual([{ projectId: 'p1', memberIds: [], others: ['Priya K'] }]); // empty entries dropped
+    const covered = coverageDay('2027-01-05', team, { ...c, dutyDays: [duty] });
+    expect([covered.level, covered.projectGaps.length, covered.projectsOut[0].backup?.others]).toEqual(['ok', 0, ['Priya K']]);
+    expect(knownOthers([duty])).toEqual(['Priya K']);
+    expect(coverageDay('2027-01-06', team, c).projectsOut).toEqual([]);
   });
   it('warns about the days a new leave would break', () => {
     const c = ctx({ leaves: [leave('1', 'm1', '2027-01-04', '2027-01-08'), leave('2', 'm2', '2027-01-06', '2027-01-07')] });

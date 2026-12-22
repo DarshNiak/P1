@@ -40,7 +40,7 @@ async function realPlan(d) {
 
 (async () => {
   const browser = await chromium.launch();
-  const desk = await browser.newContext({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 });
+  const desk = await browser.newContext({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });
   const d = await desk.newPage();
   await d.clock.setFixedTime(NOW);
   const errs = watchErrors(d, 'desktop');
@@ -111,6 +111,38 @@ async function realPlan(d) {
   await d.keyboard.press('Control+z');
   await d.getByText(/Undone/).waitFor().catch(() => {});
   check(!(await seen(d.locator('.chip', { hasText: 'applied' }))), 'undo reverts the apply');
+
+  // ---------- coverage plan: a backup per project (here someone from another team)
+  for (const [who, from, to] of [['Test Member A', '2027-03-01', '2027-03-02'], ['Test Member B', '2027-03-01', '2027-03-02']]) {
+    await d.evaluate(() => { location.hash = '#/leave'; });
+    await d.getByRole('button', { name: 'Add leave', exact: true }).click();
+    await sheet.getByLabel('Who').selectOption({ label: who });
+    await sheet.getByLabel('First day').fill(from);
+    await sheet.getByLabel('Last day').fill(to);
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await d.getByText('Added leave for Test').waitFor();
+  }
+  await d.evaluate(() => { location.hash = '#/leave/plan/2027-03-01'; });
+  await d.locator('li.card-pad').first().waitFor();
+  const mon = d.locator('li.card-pad').filter({ hasText: 'Mon 1 Mar' });
+  const tue = d.locator('li.card-pad').filter({ hasText: 'Tue 2 Mar' });
+  check(await mon.locator('.proj-backups').getByText('Client Run').isVisible() && await mon.getByText('Nobody left on it').isVisible(), 'Mon: Client Run listed, nobody left on it');
+  check(await tue.getByText('Nobody left on it').isVisible(), 'Tue: the same gap');
+  await d.getByRole('button', { name: 'Backup for Client Run, Mon 1 Mar' }).click();
+  const grp = d.getByRole('group', { name: 'Backup for Client Run Mon 1 Mar' });
+  await grp.getByRole('button', { name: 'Someone else' }).click();
+  await d.getByLabel('Name of someone from another team, Backup for Client Run Mon 1 Mar').fill('Ravi (Basis team)');
+  await d.getByRole('button', { name: 'Add', exact: true }).click();
+  await mon.getByText('Backup: Ravi (Basis team)').waitFor();
+  check(!(await mon.locator('.chip').innerText()).includes('project gap'), 'a named backup closes the project gap');
+  check(!(await seen(d.getByRole('group', { name: 'On duty Mon 1 Mar' }).getByRole('button', { name: 'Ravi (Basis team)', pressed: true }))), 'project backup is separate from the general on-duty list');
+  await mon.getByRole('button', { name: 'Same backup on the other 1 day' }).click();
+  await d.getByText('Backup for Client Run on 2 days').waitFor();
+  check(await tue.getByText('Backup: Ravi (Basis team)').isVisible(), 'same backup copied to Tue');
+  await d.getByRole('button', { name: 'Copy plan' }).click();
+  const planTxt = await d.evaluate(() => navigator.clipboard.readText());
+  check(planTxt.includes('Mon 1 Mar: ') && planTxt.includes('  - Client Run: backup Ravi (Basis team)'), `copied plan lists the backup per project (${JSON.stringify(planTxt.split('\n').slice(0, 4))})`);
+  await d.screenshot({ path: path.join(OUT, 'm10-coverage-backups.png'), fullPage: true });
 
   // ---------- phone
   const phone = await browser.newContext({ ...devices['iPhone 13'] });

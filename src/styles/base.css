@@ -631,3 +631,9 @@ button.link:hover { color: var(--accent); text-decoration: underline; }
 .member-pick button.other:not(.on) { border-style: dashed; }
 .member-pick button.add-other { border-style: dashed; color: var(--text-2); white-space: nowrap; }
 .other-form .input { min-width: 0; }
+.proj-backups { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.proj-backups ul.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.proj-backups ul.plain > li { display: flex; flex-direction: column; gap: 6px; }
+.member-pick button.add-other { padding-left: 10px; }
+.member-pick button.add-other svg { width: 18px; height: 18px; flex: none; }
+.proj-backups ul.plain > li > .btn { align-self: flex-start; }

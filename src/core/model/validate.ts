@@ -402,9 +402,12 @@ export function validateLeave(l: Fields<Leave>): string[] {
 }
 const daysBetweenISO = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
+const names = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean))].slice(0, 20) : []);
 export function normaliseDutyDay(r: Partial<DutyDay>): Fields<DutyDay> {
-  const others = Array.isArray(r.others) ? [...new Set(r.others.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean))].slice(0, 20) : [];
-  return { date: optDate(r.date) ?? '', memberIds: ids(r.memberIds, 50), others: others.length ? others : undefined, note: optStr(r.note, 300) };
+  const others = names(r.others);
+  const byProject = (Array.isArray(r.byProject) ? r.byProject : []).map((b: any) => ({ projectId: str(b?.projectId, 64), memberIds: ids(b?.memberIds, 50), others: names(b?.others) }))
+    .filter(b => b.projectId && (b.memberIds.length || b.others.length)).slice(0, 50);
+  return { date: optDate(r.date) ?? '', memberIds: ids(r.memberIds, 50), others: others.length ? others : undefined, byProject: byProject.length ? byProject : undefined, note: optStr(r.note, 300) };
 }
 export function normaliseTimesheetCheck(r: Partial<TimesheetCheck>): Fields<TimesheetCheck> {
   const kinds = Array.isArray(r.kinds) ? [...new Set(r.kinds.filter(k => k === 'weekly' || k === 'month-end'))] : [];

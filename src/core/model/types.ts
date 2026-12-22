@@ -378,8 +378,11 @@ export interface DutyDay extends BaseRecord {
   memberIds: string[];
   /** People on duty who are not in your team (e.g. from another team): names only */
   others?: string[];
+  /** Backups per project for that day: team members and/or names from outside the team */
+  byProject?: ProjectBackup[];
   note?: string;
 }
+export interface ProjectBackup { projectId: string; memberIds: string[]; others: string[] }
 
 export type TimesheetStatus = 'submitted' | 'late' | 'missing' | 'excused';
 export const TIMESHEET_STATUS_LABELS: Record<TimesheetStatus, string> = { submitted: 'Submitted', late: 'Late', missing: 'Missing', excused: 'Excused' };
