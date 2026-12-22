@@ -627,3 +627,7 @@ button.link:hover { color: var(--accent); text-decoration: underline; }
 .scen-weeks tr.scen th { font-weight: 600; }
 .scen-weeks td.pos, .scen-weeks td.neg { font-weight: 700; }
 .scen-people tr.changed th { font-weight: 700; }
+/* coverage plan: people on duty from outside the team */
+.member-pick button.other:not(.on) { border-style: dashed; }
+.member-pick button.add-other { border-style: dashed; color: var(--text-2); white-space: nowrap; }
+.other-form .input { min-width: 0; }

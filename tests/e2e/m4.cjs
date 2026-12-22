@@ -98,10 +98,24 @@ async function addLeave(page, who, from, to) {
   await d.getByRole('group', { name: 'On duty Thu 4 Feb' }).getByRole('button', { name: 'Test' }).click();
   await d.getByText('2 of 2 working days with someone on duty').waitFor();
   check(true, 'duty assigned for both days');
+  // a backup from another team, by name only
+  const wed = d.getByRole('group', { name: 'On duty Wed 3 Feb' });
+  await wed.getByRole('button', { name: 'Someone else' }).click();
+  await d.getByLabel('Name of someone from another team, Wed 3 Feb').fill('Priya K');
+  await d.getByRole('button', { name: 'Add', exact: true }).click();
+  await wed.getByRole('button', { name: 'Priya K' }).waitFor();
+  check(await wed.getByRole('button', { name: 'Priya K' }).getAttribute('aria-pressed') === 'true', 'outside person added by name on Wed');
+  const thuOther = d.getByRole('group', { name: 'On duty Thu 4 Feb' }).getByRole('button', { name: 'Priya K' });
+  check(await thuOther.getAttribute('aria-pressed') === 'false', 'the name is offered on the other days to tap');
+  await thuOther.click();
+  await d.waitForFunction(() => document.querySelector('[aria-label="On duty Thu 4 Feb"] button.other')?.getAttribute('aria-pressed') === 'true');
   await d.getByRole('button', { name: 'Copy plan' }).click();
   const plan = await d.evaluate(() => navigator.clipboard.readText());
-  check(plan.startsWith('Coverage plan 3 Feb – 4 Feb') && plan.includes('Wed 3 Feb: on duty Test · out: Test, Test'), 'copied plan text');
+  check(plan.startsWith('Coverage plan 3 Feb – 4 Feb') && plan.includes('Wed 3 Feb: on duty Test, Priya K · out: Test, Test'), `copied plan text includes the outside person (${JSON.stringify(plan)})`);
   await d.screenshot({ path: path.join(OUT, 'm4-desktop-4-plan.png') });
+  await d.locator('nav.side').getByRole('link', { name: 'Team', exact: true }).click();
+  await d.getByRole('heading', { name: 'Team', level: 1 }).waitFor();
+  check(!(await d.getByText('Priya K').count()), 'the outside person is not added to the team list');
 
   // timesheets checklist from the nudge
   await d.locator('nav.side').getByRole('link', { name: 'Today' }).click();

@@ -2,7 +2,7 @@
 // and bridge days ahead (LEV-06), the coverage roster (LEV-07), and a member's leave (LEV-08).
 import { useState } from 'preact/hooks';
 import { MONTHS_LONG, WEEKDAYS_SHORT, addDays, daysBetween, formatDate, todayISO, weekday } from '../../core/dates';
-import { coverageDay, coverageMin, coverageRange, leaveDays, leaveStats, periodPlan, planPeriods, type CoverageDay, type PlanPeriod } from '../../core/calc/leave';
+import { dutyNames, coverageDay, coverageMin, coverageRange, leaveDays, leaveStats, periodPlan, planPeriods, type CoverageDay, type PlanPeriod } from '../../core/calc/leave';
 import { LEAVE_KIND_LABELS, LEAVE_STATUS_LABELS, type Leave, type Member } from '../../core/model/types';
 import { coverageCtx, coverageTeam, memberById } from '../../app/data';
 import { route } from '../../app/router';
@@ -115,7 +115,7 @@ function DayList({ days }: { days: CoverageDay[] }) {
       {days.filter(d => d.level !== 'off' || d.away.some(a => a.why === 'holiday')).map(d => (
         <li key={d.date} class="hol-row">
           <span class="d">{formatDate(d.date, { weekday: true, year: false })}</span>
-          <span class="n small">{d.level === 'off' ? 'Public holiday' : d.away.length ? `Out: ${outText(d)}` : <span class="faint">everyone in</span>}{d.projectGaps.length ? <> · <span class="flag-overdue">nobody for {d.projectGaps.map(p => p.name).join(', ')}</span></> : null}{d.duty?.memberIds.length ? ` · on duty: ${d.duty.memberIds.map(id => memberById(id)?.shortName ?? '?').join(', ')}` : ''}</span>
+          <span class="n small">{d.level === 'off' ? 'Public holiday' : d.away.length ? `Out: ${outText(d)}` : <span class="faint">everyone in</span>}{d.projectGaps.length ? <> · <span class="flag-overdue">nobody for {d.projectGaps.map(p => p.name).join(', ')}</span></> : null}{dutyNames(d.duty, id => memberById(id)?.shortName || memberById(id)?.name).length ? ` · on duty: ${dutyNames(d.duty, id => memberById(id)?.shortName || memberById(id)?.name).join(', ')}` : ''}</span>
           <CoverageChip d={d} />
         </li>
       ))}

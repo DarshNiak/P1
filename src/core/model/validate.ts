@@ -403,7 +403,8 @@ export function validateLeave(l: Fields<Leave>): string[] {
 const daysBetweenISO = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 export function normaliseDutyDay(r: Partial<DutyDay>): Fields<DutyDay> {
-  return { date: optDate(r.date) ?? '', memberIds: ids(r.memberIds, 50), note: optStr(r.note, 300) };
+  const others = Array.isArray(r.others) ? [...new Set(r.others.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean))].slice(0, 20) : [];
+  return { date: optDate(r.date) ?? '', memberIds: ids(r.memberIds, 50), others: others.length ? others : undefined, note: optStr(r.note, 300) };
 }
 export function normaliseTimesheetCheck(r: Partial<TimesheetCheck>): Fields<TimesheetCheck> {
   const kinds = Array.isArray(r.kinds) ? [...new Set(r.kinds.filter(k => k === 'weekly' || k === 'month-end'))] : [];

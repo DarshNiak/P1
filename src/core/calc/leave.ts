@@ -174,7 +174,7 @@ export function periodPlan(period: PlanPeriod, members: Member[], ctx: CoverageC
   const days = coverageRange(period.start, period.end, members, ctx);
   const workDays = days.filter(d => d.level !== 'off');
   const lowest = workDays.slice().sort((a, b) => a.pct - b.pct || a.date.localeCompare(b.date))[0];
-  return { period, days, workDays, lowest, noDuty: workDays.filter(d => !d.duty?.memberIds.length) };
+  return { period, days, workDays, lowest, noDuty: workDays.filter(d => !d.duty?.memberIds.length && !d.duty?.others?.length) };
 }
 
 /** Stretches of red days within the horizon (days off in between do not break a stretch). */
@@ -190,3 +190,14 @@ export function redStretches(days: CoverageDay[]): CoverageDay[][] {
 }
 
 export const dutyId = (date: ISODate) => `duty-${date}`;
+/** Names of everyone on duty that day: team members (short name) then people from outside the team. */
+export function dutyNames(d: DutyDay | undefined, nameOf: (id: string) => string | undefined): string[] {
+  if (!d) return [];
+  return [...d.memberIds.map(nameOf).filter((x): x is string => !!x), ...(d.others ?? [])];
+}
+/** Outside names used before, most recent first, to pick again with one tap. */
+export function knownOthers(days: DutyDay[]): string[] {
+  const seen = new Map<string, string>();
+  for (const d of [...days].sort((a, b) => b.date.localeCompare(a.date))) for (const n of d.others ?? []) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
+  return [...seen.values()];
+}

@@ -376,6 +376,8 @@ export interface DutyDay extends BaseRecord {
   type: 'dutyDay';
   date: ISODate;
   memberIds: string[];
+  /** People on duty who are not in your team (e.g. from another team): names only */
+  others?: string[];
   note?: string;
 }
 
