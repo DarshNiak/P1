@@ -1,7 +1,7 @@
 // One member's allocation and workload (ALC-03 phone view, ALC-09 plan layer, WRK-02 allocation vs actual).
 import { useState } from 'preact/hooks';
 import { addDays, formatDate, todayISO } from '../../core/dates';
-import { benchWeeks, dataFrom, rollOff, weekAlloc, weekLoad, weeksFrom, type WeekAlloc } from '../../core/calc/alloc';
+import { basisText, benchWeeks, dataFrom, weekBasis, rollOff, weekAlloc, weekLoad, weeksFrom, type WeekAlloc } from '../../core/calc/alloc';
 import { weekStartOf } from '../../core/calc/people';
 import type { Allocation, Member } from '../../core/model/types';
 import { allocCtx, importBatches, projectName } from '../../app/data';
@@ -90,6 +90,11 @@ export function MemberAllocation({ params }: { params: Record<string, string> })
             <tbody><tr>{weeks.map(ws => { const w = weekAlloc(m, ws, ctx); return <td key={ws} class={ws === ws0 ? 'now' : ''}><Cell w={w} label={`Week of ${weekLabel(ws)}`} onClick={() => setSheet({ week: w })} /></td>; })}</tr></tbody>
           </table>
         </div>
+        {(() => { const b = weekBasis(m, ctx.settings); return (
+          <p class="faint xs basis-line" style={{ margin: '8px 0 0' }}>100% = {basisText(b)}. {b.own
+            ? <>Change it on <a href={`#/member/${m.id}`}>{m.shortName || m.name}'s profile</a> (Edit → Hours per day; leave it empty to use the team's {ctx.settings.hoursPerDay} h).</>
+            : <>Change it in <a href="#/settings">Settings → Team</a>.</>}</p>
+        ); })()}
       </Card>
 
       <Card title="Allocations" action={<div class="actions"><button class="btn sm" onClick={() => setSheet('plan')}><Icon name="plus" />My plan</button><button class="btn sm" onClick={() => setSheet('add')}><Icon name="plus" />Allocation</button></div>}>

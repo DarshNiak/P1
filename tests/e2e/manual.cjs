@@ -101,6 +101,9 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
   await d.getByRole('button', { name: /^Test Member B, week of 1 Feb/ }).click();
   check(await sheet.getByText('100% = a normal week of 5 days × 9 h = 45 h (team setting).').isVisible(), 'week sheet explains what 100% is');
   await sheet.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await d.locator('table.agrid a[title="Test Member B"]').click();
+  await d.getByText('100% = 5 days × 9 h = 45 h (team setting).').waitFor();
+  check(await d.getByRole('link', { name: 'Settings → Team' }).isVisible(), "person's page says what 100% is and where to change it");
 
   // ---------- phone
   const phone = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
