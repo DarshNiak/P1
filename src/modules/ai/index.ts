@@ -9,6 +9,6 @@ export const aiModule: ModuleManifest = {
     { path: '/ai', view: AiPage, title: 'AI Exchange' },
     { path: '/ai/inbox/:id', view: AiInbox, title: 'AI Inbox', back: '/ai' },
   ],
-  nav: [{ label: 'AI Exchange', icon: 'bulb', path: '/ai', phone: 'more', order: 39 }],
+  nav: [{ label: 'AI Exchange', icon: 'bulb', path: '/ai', phone: 'more', order: 39, group: 'lead' }],
   todayCards: [{ id: 'ai', order: 27, view: AiToday }],
 };

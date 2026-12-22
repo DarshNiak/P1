@@ -8,5 +8,5 @@ export const learningModule: ModuleManifest = {
     { path: '/learning', view: LearningPage, title: 'Learning' },
     { path: '/learning/member/:member', view: MemberLearningPage, title: 'Learning', back: '/learning' },
   ],
-  nav: [{ label: 'Learning', icon: 'cap', path: '/learning', phone: 'more', order: 33 }],
+  nav: [{ label: 'Learning', icon: 'cap', path: '/learning', phone: 'more', order: 33, group: 'people' }],
 };

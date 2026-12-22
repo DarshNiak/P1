@@ -30,7 +30,12 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
   const errs = watchErrors(d, 'desktop');
   await setup(d);
   const sheet = d.locator('.sheet');
-  const nav = name => d.locator('nav.side').getByRole('link', { name, exact: true }).click();
+  // the sidebar folds pages into groups: open the closed groups until the link shows
+  const nav = async name => {
+    const side = d.locator('nav.side'), link = side.getByRole('link', { name, exact: true });
+    for (let i = 0; i < 4 && !(await link.count()); i++) await side.locator('.nav-group:not(.open) .nav-group-h').first().click();
+    await link.click();
+  };
 
   // ---------- skills
   await nav('Skills');

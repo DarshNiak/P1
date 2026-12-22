@@ -21,7 +21,10 @@ export interface NavDef {
   order: number;
   /** Other path prefixes that highlight this item */
   match?: string[];
+  /** Where it sits in the sidebar and on the phone's More page (main = always shown) */
+  group: NavGroup;
 }
+export type NavGroup = 'main' | 'people' | 'work' | 'lead' | 'setup';
 
 export interface TodayCardDef {
   id: string;

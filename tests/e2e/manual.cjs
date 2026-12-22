@@ -85,13 +85,13 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
     await d.getByRole('button', { name: 'Edit', exact: true }).click();
     await sheet.getByLabel('Hours per day').fill(v);
     await sheet.getByRole('button', { name: 'Save' }).click();
-    await d.getByText(/^Saved /).first().waitFor();
+    await sheet.waitFor({ state: 'detached' }); // the form closes once the change is stored (an older "Saved" toast may still show)
   };
   await editHours('Test Member C', '7');
   await d.goto(URL + '#/settings');
   const teamCard = d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'Team', exact: true }) });
   await teamCard.getByLabel('Hours per day').waitFor();
-  check(await teamCard.getByText('Own hours per day (these people do not follow the 8 h above): Test 7 h.').isVisible(), 'settings lists people with their own hours');
+  check(await teamCard.getByText('Own hours per day (these people do not follow the 8 h above): Test 7 h.').waitFor({ timeout: 4000 }).then(() => true, () => false), 'settings lists people with their own hours');
   const setTeamHours = async (v) => {
     await teamCard.getByLabel('Hours per day').fill(v);
     await teamCard.getByRole('button', { name: 'Save' }).click();

@@ -72,7 +72,7 @@ async function addLeave(page, who, from, to) {
   await d.locator('.sheet').getByRole('button', { name: 'Cancel' }).click();
 
   // peak period on the holiday calendar
-  await d.locator('nav.side').getByRole('link', { name: 'Holidays' }).click();
+  await d.evaluate(() => { location.hash = '#/holidays'; });
   await d.getByRole('link', { name: /Test Office/ }).click();
   await d.getByLabel('Name', { exact: true }).last().fill('Release week');
   const peak = d.locator('.card').filter({ hasText: 'Add a peak period' });

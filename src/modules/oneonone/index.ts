@@ -14,5 +14,5 @@ export const oneOnOneModule: ModuleManifest = {
       back: p => { const o = app.repo.find('oneOnOne', p.id); return o?.status === 'done' && o.withMemberId ? `/member/${o.withMemberId}` : '/one-on-one'; },
     },
   ],
-  nav: [{ label: '1:1', icon: 'chat', path: '/one-on-one', phone: 'tab', order: 25 }],
+  nav: [{ label: '1:1', icon: 'chat', path: '/one-on-one', phone: 'tab', order: 25, group: 'main' }],
 };

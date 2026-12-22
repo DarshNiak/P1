@@ -14,5 +14,5 @@ export const reportsModule: ModuleManifest = {
     { path: '/reports/new/year/:member/:from/:to', view: NewReport, title: 'Year in review', back: '/reports' },
     { path: '/reports/:id', view: ReportView, title: reportTitle, back: '/reports' },
   ],
-  nav: [{ label: 'Reports', icon: 'file', path: '/reports', phone: 'more', order: 38 }],
+  nav: [{ label: 'Reports', icon: 'file', path: '/reports', phone: 'more', order: 38, group: 'work' }],
 };

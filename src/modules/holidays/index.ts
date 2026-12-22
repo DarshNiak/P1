@@ -8,5 +8,5 @@ export const holidaysModule: ModuleManifest = {
     { path: '/holidays', view: Calendars, title: 'Holidays' },
     { path: '/holidays/:id', view: CalendarDetail, title: calendarTitle, back: '/holidays' },
   ],
-  nav: [{ label: 'Holidays', icon: 'calendar', path: '/holidays', phone: 'more', order: 70 }],
+  nav: [{ label: 'Holidays', icon: 'calendar', path: '/holidays', phone: 'more', order: 70, group: 'setup' }],
 };

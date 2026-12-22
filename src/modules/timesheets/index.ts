@@ -8,6 +8,6 @@ export const timesheetsModule: ModuleManifest = {
     { path: '/timesheets', view: TimesheetsPage, title: 'Timesheets' },
     { path: '/timesheets/:due', view: ChecklistPage, title: 'Timesheet check', back: '/timesheets' },
   ],
-  nav: [{ label: 'Timesheets', icon: 'checklist', path: '/timesheets', phone: 'more', order: 38 }],
+  nav: [{ label: 'Timesheets', icon: 'checklist', path: '/timesheets', phone: 'more', order: 38, group: 'work' }],
   todayCards: [{ id: 'timesheets', order: 21, view: TimesheetToday }],
 };

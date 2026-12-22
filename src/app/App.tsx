@@ -16,6 +16,7 @@ import { SyncIndicator } from '../modules/settings/Sync';
 import { CaptureFab, CaptureHost, openCapture } from '../modules/capture/Capture';
 import { app, settings, undoLast } from './state';
 import { newVersion } from './update';
+import { SideNav } from './Nav';
 import { GO_KEYS, Palette, ShortcutHelp, helpOpen, openPalette, paletteOpen } from './Palette';
 
 function isTyping(t: EventTarget | null) {
@@ -94,12 +95,7 @@ export function App() {
     <>
       <nav class="side" aria-label="Main">
         <div class="brand"><img src="./icon.svg" alt="" />{APP_NAME}</div>
-        {nav.map(n => (
-          <a key={n.path} href={`#${n.path}`} class={isOn(n.path, n.match) ? 'on' : ''} aria-current={isOn(n.path, n.match) ? 'page' : undefined}>
-            <Icon name={n.icon} />{n.label}
-          </a>
-        ))}
-        <div class="grow" />
+        <SideNav path={path} />
         <div class="foot">v{VERSION}{s.teamName ? ` · ${s.teamName}` : ''}</div>
       </nav>
 

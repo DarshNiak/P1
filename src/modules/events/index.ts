@@ -8,5 +8,5 @@ export const eventsModule: ModuleManifest = {
     { path: '/events', view: EventsPage, title: 'Team events' },
     { path: '/events/new', view: EventsPage, title: 'Team events' },
   ],
-  nav: [{ label: 'Events', icon: 'users', path: '/events', phone: 'more', order: 36 }],
+  nav: [{ label: 'Events', icon: 'users', path: '/events', phone: 'more', order: 36, group: 'people' }],
 };

@@ -9,5 +9,5 @@ export const skillsModule: ModuleManifest = {
     { path: '/skills/catalog', view: CatalogPage, title: 'Skill list', back: '/skills' },
     { path: '/skills/member/:member', view: SkillsPage, title: 'Skills', back: p => `/member/${p.member}` },
   ],
-  nav: [{ label: 'Skills', icon: 'chart', path: '/skills', phone: 'more', order: 34 }],
+  nav: [{ label: 'Skills', icon: 'chart', path: '/skills', phone: 'more', order: 34, group: 'people' }],
 };

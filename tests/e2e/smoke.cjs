@@ -136,6 +136,17 @@ if (require.main !== module) return;
   await d.locator('body.focus').waitFor();
   check(await d.locator('table.table').count() === 0, 'D switches to Focus (cards instead of table)');
   await d.keyboard.press('d');
+  // grouped sidebar: few links, groups fold, a page can be pinned to the top
+  const side = d.locator('nav.side');
+  check(await side.getByRole('link').count() <= 8, `sidebar starts short (${await side.getByRole('link').count()} links)`);
+  check(!(await side.getByRole('link', { name: 'Holidays' }).count()), 'Holidays is folded away in Setup');
+  await side.getByRole('button', { name: /^Setup/ }).click();
+  await side.getByRole('button', { name: 'Pin Holidays to the top' }).click();
+  await side.getByRole('button', { name: /^Setup/ }).click(); // fold it again
+  check(await side.locator('.nav-group').getByRole('link', { name: 'Holidays' }).count() === 0 && await side.getByRole('link', { name: 'Holidays' }).isVisible(), 'pinned Holidays sits with the main links');
+  await d.reload();
+  await d.locator('nav.side').getByRole('link', { name: 'Holidays' }).waitFor();
+  check(true, 'the pin is remembered after a reload');
   await d.locator('nav.side').getByRole('link', { name: 'Holidays' }).click();
   await d.getByRole('link', { name: /Test Office/ }).click();
   await d.getByText('Republic Day').waitFor();

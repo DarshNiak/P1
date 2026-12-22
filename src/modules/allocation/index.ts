@@ -24,6 +24,6 @@ export const allocationModule: ModuleManifest = {
     { path: '/allocation/scenarios/new', view: ScenariosPage, title: 'Scenarios', back: '/allocation' },
     { path: '/allocation/scenarios/:id', view: ScenarioPage, title: p => app.repo.find('scenario', p.id)?.name ?? 'Scenario', back: '/allocation/scenarios' },
   ],
-  nav: [{ label: 'Allocation', icon: 'grid', path: '/allocation', phone: 'more', order: 35, match: ['/projects'] }],
+  nav: [{ label: 'Allocation', icon: 'grid', path: '/allocation', phone: 'more', order: 35, match: ['/projects'], group: 'main' }],
   todayCards: [{ id: 'allocation', order: 25, view: AllocationToday }],
 };

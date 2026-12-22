@@ -15,6 +15,6 @@ export const pipelineModule: ModuleManifest = {
     { path: '/pipeline/ask/:member', view: PipelinePage, title: 'Bench', back: '/pipeline/bench' },
     { path: '/pipeline/:id', view: OpportunityDetail, title: oppTitle, back: '/pipeline' },
   ],
-  nav: [{ label: 'Pipeline', icon: 'funnel', path: '/pipeline', phone: 'more', order: 36 }],
+  nav: [{ label: 'Pipeline', icon: 'funnel', path: '/pipeline', phone: 'more', order: 36, group: 'work' }],
   todayCards: [{ id: 'pipeline', order: 26, view: PipelineToday }],
 };

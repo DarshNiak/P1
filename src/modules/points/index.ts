@@ -8,5 +8,5 @@ export const pointsModule: ModuleManifest = {
     { path: '/points', view: PointsPage, title: 'Open points' },
     { path: '/points/:id', view: PointsPage, title: 'Open points', back: '/points' },
   ],
-  nav: [{ label: 'Points', icon: 'target', path: '/points', phone: 'more', order: 45 }],
+  nav: [{ label: 'Points', icon: 'target', path: '/points', phone: 'more', order: 45, group: 'people' }],
 };

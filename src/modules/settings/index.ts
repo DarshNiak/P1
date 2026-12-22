@@ -12,5 +12,5 @@ export const settingsModule: ModuleManifest = {
     { path: '/settings/recovery', view: RecoverySheet, title: 'Recovery sheet', back: '/settings/sync' },
     { path: '/more', view: More, title: 'More' },
   ],
-  nav: [{ label: 'Settings', icon: 'sliders', path: '/settings', phone: 'more', order: 90 }],
+  nav: [{ label: 'Settings', icon: 'sliders', path: '/settings', phone: 'more', order: 90, group: 'setup' }],
 };

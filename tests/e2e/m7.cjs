@@ -31,7 +31,12 @@ const pdfPages = buf => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ||
   const errs = watchErrors(d, 'desktop');
   await setup(d);
   const sheet = d.locator('.sheet');
-  const nav = name => d.locator('nav.side').getByRole('link', { name, exact: true }).click();
+  // the sidebar folds pages into groups: open the closed groups until the link shows
+  const nav = async name => {
+    const side = d.locator('nav.side'), link = side.getByRole('link', { name, exact: true });
+    for (let i = 0; i < 4 && !(await link.count()); i++) await side.locator('.nav-group:not(.open) .nav-group-h').first().click();
+    await link.click();
+  };
 
   // ---------- data: B on a project, a win, a point flagged for the report
   await d.goto(URL + '#/allocation/manual');

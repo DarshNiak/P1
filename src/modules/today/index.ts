@@ -6,7 +6,7 @@ export const todayModule: ModuleManifest = {
   id: 'today',
   title: 'Today',
   routes: [{ path: '/today', view: Today, title: 'Today' }],
-  nav: [{ label: 'Today', icon: 'home', path: '/today', phone: 'tab', order: 10 }],
+  nav: [{ label: 'Today', icon: 'home', path: '/today', phone: 'tab', order: 10, group: 'main' }],
   todayCards: [
     { id: 'setup', order: 5, view: SetupChecklist },
     { id: 'nudges', order: 10, view: NudgesCard },

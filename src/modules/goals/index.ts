@@ -12,5 +12,5 @@ export const goalsModule: ModuleManifest = {
     { path: '/goals/:id', view: GoalDetail, title: goalTitle, back: '/goals' },
     { path: '/goals/:id/edit', view: GoalBuilder, title: 'Edit goal', back: p => `/goals/${p.id}` },
   ],
-  nav: [{ label: 'Goals', icon: 'flag', path: '/goals', phone: 'more', order: 32 }],
+  nav: [{ label: 'Goals', icon: 'flag', path: '/goals', phone: 'more', order: 32, group: 'people' }],
 };
