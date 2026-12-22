@@ -637,3 +637,10 @@ button.link:hover { color: var(--accent); text-decoration: underline; }
 .member-pick button.add-other { padding-left: 10px; }
 .member-pick button.add-other svg { width: 18px; height: 18px; flex: none; }
 .proj-backups ul.plain > li > .btn { align-self: flex-start; }
+.row-with-action { display: flex; align-items: center; gap: 8px; }
+.row-with-action > .row { flex: 1; min-width: 0; }
+.row-with-action > .btn { flex: none; margin-right: 12px; }
+.proj-backups li.tentative > .actions b { font-style: normal; }
+.proj-backups li.tentative { border-left: 3px dashed var(--warn, #b45309); padding-left: 8px; }
+.proj-backups .chip { margin-left: 6px; }
+.confirm-all { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }

@@ -382,7 +382,8 @@ export interface DutyDay extends BaseRecord {
   byProject?: ProjectBackup[];
   note?: string;
 }
-export interface ProjectBackup { projectId: string; memberIds: string[]; others: string[] }
+/** `tentative`: suggested from another day of the plan, not confirmed yet (does not close a gap) */
+export interface ProjectBackup { projectId: string; memberIds: string[]; others: string[]; tentative?: boolean }
 
 export type TimesheetStatus = 'submitted' | 'late' | 'missing' | 'excused';
 export const TIMESHEET_STATUS_LABELS: Record<TimesheetStatus, string> = { submitted: 'Submitted', late: 'Late', missing: 'Missing', excused: 'Excused' };

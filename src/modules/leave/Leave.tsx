@@ -48,14 +48,17 @@ export function LeavePage() {
       <div class="page-head">
         <div class="grow"><h1>Leave & coverage</h1>
           <p class="muted small">Rule: at least {coverageMin(settings())}% of the team at work each working day · <a href="#/settings">change</a> · <a href="#/holidays">Holidays & peak periods</a></p></div>
-        <div class="actions"><button class="btn primary" onClick={() => setForm({})}><Icon name="plus" />Add leave</button></div>
+        <div class="actions">
+          <a class="btn" href={`#/leave/plan/${risky[0]?.date ?? today}/${addDays(risky[0]?.date ?? today, 13)}`}><Icon name="calendar" />Plan coverage</a>
+          <button class="btn primary" onClick={() => setForm({})}><Icon name="plus" />Add leave</button>
+        </div>
       </div>
 
       <div class="grid2">
         <Card title="Today" action={<CoverageChip d={now} />}>
           {now.level === 'off' ? <p class="muted small">Not a working day.</p>
             : now.away.length ? <p style={{ margin: 0 }}>Out: {outText(now)}</p> : <p class="muted small" style={{ margin: 0 }}>Everyone is in.</p>}
-          {risky.length > 0 && <p class="small" style={{ margin: 0 }}><span class="flag-overdue">Below the rule</span> in the next 2 weeks: {risky.map(d => formatDate(d.date, { weekday: true, year: false })).join(', ')}.</p>}
+          {risky.length > 0 && <p class="small" style={{ margin: 0 }}><span class="flag-overdue">Below the rule</span> in the next 2 weeks: {risky.map(d => formatDate(d.date, { weekday: true, year: false })).join(', ')}. <a href={`#/leave/plan/${risky[0].date}`}>Plan coverage</a></p>}
         </Card>
 
         <Card title="Peak periods & bridge days" action={<a class="btn sm ghost" href="#/holidays">Edit</a>}>
@@ -81,12 +84,12 @@ export function LeavePage() {
             {upcoming.map(l => {
               const m = memberById(l.memberId);
               return (
-                <li key={l.id}><button type="button" class="row" onClick={() => setForm({ leave: l })}>
+                <li key={l.id} class="row-with-action"><button type="button" class="row" onClick={() => setForm({ leave: l })}>
                   <div class="grow"><div class="t">{m ? m.name : 'Someone'}</div>
                     <div class="s">{leaveText(l)} · {LEAVE_KIND_LABELS[l.kind]}{m ? ` · ${leaveDays(l, m, ctx)} d` : ''}</div></div>
                   {l.status === 'planned' && <Chip kind="warn">not approved</Chip>}
                   {l.start <= today && <Chip kind="info">now</Chip>}
-                </button></li>
+                </button><a class="btn sm" href={`#/leave/plan/${l.start < today ? today : l.start}/${l.end}/${l.id}`} aria-label={`Plan cover for ${m ? m.name : 'this'} leave`}>Plan cover</a></li>
               );
             })}
           </ul>

@@ -79,6 +79,8 @@ describe('coverage', () => {
     const covered = coverageDay('2027-01-05', team, { ...c, dutyDays: [duty] });
     expect([covered.level, covered.projectGaps.length, covered.projectsOut[0].backup?.others]).toEqual(['ok', 0, ['Priya K']]);
     expect(knownOthers([duty])).toEqual(['Priya K']);
+    const sugg = rec({ ...duty, byProject: [{ projectId: 'p1', memberIds: [], others: ['Priya K'], tentative: true }] });
+    expect(coverageDay('2027-01-05', team, { ...c, dutyDays: [sugg] }).projectGaps.length).toBe(1); // only a suggestion
     expect(coverageDay('2027-01-06', team, c).projectsOut).toEqual([]);
   });
   it('warns about the days a new leave would break', () => {

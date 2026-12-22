@@ -100,7 +100,7 @@ export function coverageDay(date: ISODate, members: Member[], ctx: CoverageCtx, 
     const backup = duty?.byProject?.find(b => b.projectId === pid && (b.memberIds.length || b.others.length));
     base.projectsOut.push({ project: p, out, stillIn, backup });
     // a billable project with nobody of its own at work is a gap, unless a backup is named for it
-    if (p.kind === 'billable' && ids.every(id => !at.get(id)) && !backup) base.projectGaps.push(p);
+    if (p.kind === 'billable' && ids.every(id => !at.get(id)) && (!backup || backup.tentative)) base.projectGaps.push(p);
   }
   base.projectsOut.sort((a, b) => a.project.name.localeCompare(b.project.name));
   const level = pct < min || base.projectGaps.length ? 'red' : ((present - 1) / total) * 100 < min ? 'amber' : 'ok';

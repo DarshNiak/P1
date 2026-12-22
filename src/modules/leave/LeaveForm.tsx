@@ -54,7 +54,7 @@ export function LeaveForm({ leave, memberId, start, onClose }: { leave?: Leave; 
 
   return (
     <Sheet title={leave ? 'Leave' : 'Add leave'} onClose={onClose}
-      footer={<>{leave && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="leave-form" class="btn primary">Save</button></>}>
+      footer={<>{leave && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" />{leave && leave.status !== 'cancelled' && <a class="btn" href={`#/leave/plan/${leave.start < todayISO() ? todayISO() : leave.start}/${leave.end}/${leave.id}`} onClick={onClose}>Plan cover</a>}<button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="leave-form" class="btn primary">Save</button></>}>
       <form id="leave-form" class="form" onSubmit={save}>
         <Errors list={problems} />
         {!memberId && !leave && <Select label="Who" value={f.memberId} set={v => set('memberId', v)} options={[{ value: '', label: 'Pick…' }, ...pickable.map(x => ({ value: x.id, label: x.isMe ? `${x.name} (me)` : x.name }))]} />}
