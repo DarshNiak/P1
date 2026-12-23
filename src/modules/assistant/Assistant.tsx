@@ -104,14 +104,10 @@ export function AssistantPage() {
   const msgs = history.value;
   return (
     <div class="page assistant">
-      <div class="ai-bg" aria-hidden="true">
-        <span class="orb o1" /><span class="orb o2" /><span class="orb o3" /><span class="orb o4" />
-        <span class="ai-grid" />
-      </div>
       <div class="chat" role="log" aria-label="Conversation" aria-live="polite">
         {msgs.length === 0 && (
           <div class="chat-hello">
-            <div class="chat-icon"><span class="ring" /><Icon name="sparkle" /></div>
+            <div class="chat-icon"><Icon name="sparkle" /></div>
             <h1>How can I help?</h1>
             <p class="muted">Type like you would to a colleague. <b>@</b> picks a person, <b>/</b> lists what I can do. I ask before saving anything, and every change can be undone.</p>
           </div>
