@@ -15,7 +15,7 @@ import { LogForm } from '../learning/forms';
 import { NoteForm } from '../capture/NoteForm';
 import { PointForm } from '../points/PointForm';
 import { WinForm } from '../wins/WinForm';
-import { SLASH, examples, handle, respond, type Act, type FormReq, type Reply } from './brain';
+import { SLASH, handle, respond, type Act, type FormReq, type Reply } from './brain';
 
 interface Msg { id: number; me?: string; reply?: Reply; saved?: string; problems?: string[]; cancelled?: boolean }
 const history = signal<Msg[]>([]);
@@ -106,8 +106,6 @@ export function AssistantPage() {
             <div class="chat-icon"><Icon name="sparkle" /></div>
             <h1>How can I help?</h1>
             <p class="muted">Type like you would to a colleague. <b>@</b> picks a person, <b>/</b> lists what I can do. I ask before saving anything, and every change can be undone.</p>
-            <ul class="hello-examples">{examples().slice(0, 5).map(t => <li key={t}>“{t}”</li>)}</ul>
-            <p class="faint xs">Works offline; nothing you type leaves this device.</p>
           </div>
         )}
         {msgs.map(m => m.me
