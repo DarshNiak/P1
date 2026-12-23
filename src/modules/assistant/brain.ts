@@ -182,7 +182,8 @@ function help(): Reply {
 function notSure(p: Parsed, raw: string): Reply {
   const guesses = [p.intent, ...p.also].filter((x): x is Intent => !!x);
   return {
-    text: guesses.length ? `I'm not sure what to do with that. Did you mean ${guesses.map(g => LABEL[g]).join(' or ')}?` : `I didn't understand "${raw.trim()}". Try one of these, or type @ to pick a person:`,
+    text: guesses.length ? `I'm not sure what to do with that. Did you mean ${guesses.map(g => LABEL[g]).join(' or ')}? Add a little more, e.g. who and when.` : `I didn't understand "${raw.trim()}". Type @ to pick a person, / to see what I can do, or try:`,
+    lines: guesses.length ? undefined : examples().slice(0, 5).map(t => ({ t })),
     acts: guesses.length ? guesses.map(g => ({ kind: 'say', label: LABEL[g], text: `${raw.trim()} ${g === 'point' ? 'to-do' : g === 'oneOnOne' ? '1:1' : LABEL[g]}` } as Act))
       : examples().slice(0, 6).map(t => ({ kind: 'say', label: t, text: t } as Act)),
   };
@@ -190,7 +191,7 @@ function notSure(p: Parsed, raw: string): Reply {
 
 /** Ask who, offering each person as a chip that re-sends the sentence with them. */
 function askWho(q: string, raw: string): Reply {
-  return { text: q, acts: everyone().map(x => ({ kind: 'say', label: x.isMe ? `${nm(x)} (me)` : nm(x), text: `@${handle(x)} ${raw.trim()}`, send: true } as Act)) };
+  return { text: `${q} Type @ and the name, e.g. "@${everyone()[0] ? handle(everyone()[0]) : 'Ravi'} ${raw.trim()}".`, acts: everyone().map(x => ({ kind: 'say', label: x.isMe ? `${nm(x)} (me)` : nm(x), text: `@${handle(x)} ${raw.trim()}`, send: true } as Act)) };
 }
 
 // ---------------- summary of a person
@@ -296,7 +297,7 @@ async function save(label: string, type: 'win' | 'openPoint' | 'note' | 'leave',
 // ---------------- leave
 function leave(p: Parsed, m: Member, now: ISODate): Reply {
   const start = p.start ?? (p.flags.sick ? now : undefined);
-  if (!start) return { text: `When is ${nm(m)} off?`, acts: [
+  if (!start) return { text: `When is ${nm(m)} off? Add the dates, e.g. "@${handle(m)} on leave tomorrow" or "from 3 Mar to 5 Mar".`, acts: [
     { kind: 'say', label: 'Tomorrow', text: `@${handle(m)} on leave tomorrow`, send: true },
     { kind: 'say', label: 'Next week', text: `@${handle(m)} on leave next week`, send: true },
     { kind: 'form', label: 'Pick dates in the form', icon: 'sun', req: { form: 'leave', memberId: m.id } },
@@ -354,7 +355,7 @@ function wfh(p: Parsed, m: Member, now: ISODate): Reply {
     };
   }
   const start = p.start;
-  if (!start) return { text: `Which day${p.flags.office ? ' in the office' : ' from home'}?`, acts: [
+  if (!start) return { text: `Which day${p.flags.office ? ' in the office' : ' from home'}? Add it, e.g. "@${handle(m)} ${p.flags.office ? 'in office' : 'wfh'} tomorrow".`, acts: [
     { kind: 'say', label: 'Today', text: `@${handle(m)} ${p.flags.office ? 'in office' : 'wfh'} today`, send: true },
     { kind: 'say', label: 'Tomorrow', text: `@${handle(m)} ${p.flags.office ? 'in office' : 'wfh'} tomorrow`, send: true },
     { kind: 'form', label: 'Swap, temporary or office (form)', icon: 'home', req: { form: 'wfh', memberId: m.id } },

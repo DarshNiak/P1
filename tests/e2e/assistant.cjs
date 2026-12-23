@@ -41,11 +41,8 @@ const seen = loc => loc.first().waitFor({ timeout: 4000 }).then(() => true, () =
   await box.press('ArrowDown');
   await box.press('Enter');
   check(await box.inputValue() === '@Test Member B ', 'Enter picks the person (full name when short names clash)');
-  const acts = d.getByLabel('What to do with Test');
-  check(await seen(acts.getByRole('button', { name: 'Log a win' })) && await seen(acts.getByRole('button', { name: 'Start 1:1' })), 'after picking, actions for that person are offered');
-  await acts.getByRole('button', { name: 'Log a win' }).click();
-  check(await box.inputValue() === '@Test Member B win: ', '"Log a win" starts the sentence');
-  await box.pressSequentially('led the cutover rehearsal');
+  check(!(await d.locator('.person-acts').count()), 'no suggestion buttons after picking a person');
+  await box.pressSequentially('win: led the cutover rehearsal');
   await box.press('Enter');
   let card = lastBot().locator('.confirm-card');
   check(await seen(card.getByText('Led the cutover rehearsal')) && await seen(card.getByText('Test Member B')), 'win confirm card with title and person');
@@ -94,7 +91,9 @@ const seen = loc => loc.first().waitFor({ timeout: 4000 }).then(() => true, () =
   check(await seen(d.locator('.sheet').getByRole('heading', { name: /win/i })), 'the form opens prefilled');
   await d.locator('.sheet').getByRole('button', { name: 'Cancel' }).click();
   await say('blorp the frobnicator');
-  check(await seen(lastBot().getByText(/didn't understand/)), 'unknown text says so and offers examples');
+  check(await seen(lastBot().getByText(/didn't understand/)) && await seen(lastBot().locator('.answer')), 'unknown text says so and lists examples as text');
+  check(!(await d.locator('.bubble.bot').getByRole('button', { name: /great demo|who is on leave/ }).count()), 'no suggestion buttons in replies');
+  check(!(await d.locator('.assistant .chips.center').count()), 'no suggestion buttons on the start screen');
   await box.fill('/');
   const actsList = d.getByRole('listbox', { name: 'Actions' });
   check(await seen(actsList.getByRole('option', { name: 'Overdue 1:1s' })), '/ lists actions');

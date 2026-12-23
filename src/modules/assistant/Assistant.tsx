@@ -15,14 +15,13 @@ import { LogForm } from '../learning/forms';
 import { NoteForm } from '../capture/NoteForm';
 import { PointForm } from '../points/PointForm';
 import { WinForm } from '../wins/WinForm';
-import { SLASH, examples, handle, personActs, respond, type Act, type FormReq, type Reply } from './brain';
+import { SLASH, examples, handle, respond, type Act, type FormReq, type Reply } from './brain';
 
 interface Msg { id: number; me?: string; reply?: Reply; saved?: string; problems?: string[]; cancelled?: boolean }
 const history = signal<Msg[]>([]);
 let seq = 0;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const nm = (m: Member) => m.shortName || m.name;
 
 /** The @name being typed at the caret, if any: spaces are allowed while the text still starts someone's name. */
 function mentionAt(v: string, caret: number, names: string[]): { start: number; q: string } | null {
@@ -54,9 +53,6 @@ export function AssistantPage() {
   // the name is already typed in full and fits one person: no list, so Enter sends
   const complete = men && peopleSugg.length === 1 && [handle(peopleSugg[0]), peopleSugg[0].name].some(n => norm(n) === norm(men.q.trim()));
   const listLen = men ? (complete ? 0 : peopleSugg.length) : slashSugg.length;
-  // a person picked and nothing else typed: offer what to do with them
-  const only = text.trim().match(/^@(.+)$/);
-  const picked = only ? people.find(m => norm(handle(m)) === norm(only[1].trim())) ?? people.find(m => norm(m.name) === norm(only[1].trim())) : undefined;
 
   // put the caret where it belongs once the new text is on screen
   const pendingCaret = useRef<number | null>(null);
@@ -110,7 +106,7 @@ export function AssistantPage() {
             <div class="chat-icon"><Icon name="sparkle" /></div>
             <h1>How can I help?</h1>
             <p class="muted">Type like you would to a colleague. <b>@</b> picks a person, <b>/</b> lists what I can do. I ask before saving anything, and every change can be undone.</p>
-            <div class="chips center">{examples().slice(0, 8).map(t => <button key={t} type="button" class="btn sm" onClick={() => send(t)}>{t}</button>)}</div>
+            <ul class="hello-examples">{examples().slice(0, 5).map(t => <li key={t}>“{t}”</li>)}</ul>
             <p class="faint xs">Works offline; nothing you type leaves this device.</p>
           </div>
         )}
@@ -133,11 +129,6 @@ export function AssistantPage() {
               </li>
             ))}
           </ul>
-        )}
-        {picked && !listLen && (
-          <div class="chips person-acts" aria-label={`What to do with ${nm(picked)}`}>
-            {personActs(picked).map((a, i) => a.kind === 'link' ? null : <button key={i} type="button" class="btn sm" onClick={() => runAct(a)}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
-          </div>
         )}
         <form class="chat-bar" onSubmit={e => { e.preventDefault(); send(); }}>
           <input ref={input} class="input" aria-label="Message the assistant" placeholder="Ask or tell… (@ for people, / for actions)" value={text} autoComplete="off"
@@ -192,11 +183,11 @@ function Bot({ msg, run, patch, openForm }: { msg: Msg; run: (a: Act) => void; p
                 )}
           </div>
         )}
-        {r.acts.length > 0 && (
+        {r.acts.some(a => a.kind !== 'say') && (
           <div class="chips">
-            {r.acts.map((a, i) => a.kind === 'link'
+            {r.acts.filter(a => a.kind !== 'say').map((a, i) => a.kind === 'link'
               ? <ExtLink key={i} l={a.link} class="btn sm" />
-              : <button key={i} type="button" class={`btn sm ${a.kind !== 'say' && a.primary ? 'primary' : ''}`} onClick={() => run(a)}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
+              : <button key={i} type="button" class={`btn sm ${a.primary ? 'primary' : ''}`} onClick={() => run(a)}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
           </div>
         )}
       </div>

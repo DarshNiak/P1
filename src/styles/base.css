@@ -771,3 +771,4 @@ body:has(.assistant) .fab { display: none; }
 /* masonry for two-column card grids (src/app/masonry.ts): small rows, each card spans what it needs */
 .grid2.masonry, .edit-grid.masonry { grid-auto-rows: 4px; row-gap: 0; align-items: start; }
 .grid2.masonry > *, .edit-grid.masonry > * { margin-bottom: 16px; }
+.hello-examples { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); font-size: var(--fs-sm); }
