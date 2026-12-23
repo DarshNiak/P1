@@ -2,8 +2,9 @@
 // normalise() fills defaults and trims; validate() returns human-readable problems (empty = fine).
 import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
+import { ulid } from '../ids';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, WfhChange, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, WfhChange, LinkGroup, LinkItem, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -61,6 +62,7 @@ export function normaliseMember(r: Partial<Member>): Fields<Member> {
     location: optStr(r.location, 80),
     holidayCalendarId: optStr(r.holidayCalendarId, 40),
     hoursPerDay: Number.isFinite(hpd) && hpd > 0 ? hpd : undefined,
+    links: Array.isArray(r.links) && r.links.length ? normaliseLinks(r.links) : undefined,
     wfhDays: Array.isArray(r.wfhDays) && r.wfhDays.length ? [...new Set(r.wfhDays.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : undefined,
     joinedCompanyOn: optDate(r.joinedCompanyOn),
     joinedTeamOn: optDate(r.joinedTeamOn),
@@ -323,6 +325,30 @@ export function normaliseAllocation(r: Partial<Allocation>): Fields<Allocation> 
     batchId: optStr(r.batchId, 64), role: optStr(r.role, 80), note: optStr(r.note, 500), scenarioId: optStr(r.scenarioId, 64),
   };
 }
+/** A web address as typed → a safe one ("intranet.example.com/x" gets https://), or '' if not allowed. */
+export function cleanUrl(raw: unknown): string {
+  let u = typeof raw === 'string' ? raw.trim() : '';
+  if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(u) ? 'mailto:' : 'https://') + u;
+  try {
+    const p = new URL(u);
+    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(p.protocol)) return '';
+    if ((p.protocol === 'http:' || p.protocol === 'https:') && !p.hostname) return '';
+    return u.slice(0, 2000);
+  } catch { return ''; }
+}
+export const linkLabel = (l: { label?: string; url: string }) => l.label?.trim() || l.url.replace(/^(https?:\/\/|mailto:|tel:)/, '').replace(/\/$/, '');
+/** Links as stored: each with an id, a safe address and a label; rows with no usable address are dropped. */
+export function normaliseLinks(r: unknown): LinkItem[] {
+  if (!Array.isArray(r)) return [];
+  return r.slice(0, 100).map((l: any) => ({ id: str(l?.id, 64) || ulid(), label: str(l?.label, 80), url: cleanUrl(l?.url) })).filter(l => l.url);
+}
+export function normaliseLinkGroup(r: Partial<LinkGroup>): Fields<LinkGroup> {
+  const order = Number(r.order);
+  return { name: str(r.name, 40), order: Number.isFinite(order) ? order : 0, links: normaliseLinks(r.links) };
+}
+export function validateLinkGroup(g: Fields<LinkGroup>): string[] { return g.name ? [] : ['Give the group a name.']; }
+
 export function normaliseWfh(r: Partial<WfhChange>): Fields<WfhChange> {
   const start = optDate(r.start) ?? '';
   return { memberId: str(r.memberId, 64), start, end: optDate(r.end) ?? start, mode: r.mode === 'office' ? 'office' : 'home',
@@ -711,6 +737,7 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'reminder': { const f = normaliseReminder(r); return { record: { ...base, ...f } as AnyRecord, errors: validateReminder(f) }; }
     case 'aiExchange': { const f = normaliseAiExchange(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiExchange(f) }; }
     case 'aiSuggestion': { const f = normaliseAiSuggestion(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAiSuggestion(f) }; }
+    case 'linkGroup': { const f = normaliseLinkGroup(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLinkGroup(f) }; }
     case 'wfh': { const f = normaliseWfh(r); return { record: { ...base, ...f } as AnyRecord, errors: validateWfh(f) }; }
     case 'scenario': { const f = normaliseScenario(r); return { record: { ...base, ...f } as AnyRecord, errors: validateScenario(f) }; }
     case 'teamEvent': { const f = normaliseTeamEvent(r); return { record: { ...base, ...f } as AnyRecord, errors: validateTeamEvent(f) }; }

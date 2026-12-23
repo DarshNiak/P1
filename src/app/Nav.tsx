@@ -2,6 +2,10 @@
 // groups that fold away (the group of the page you are on opens by itself). Any page can be pinned to the top (☆);
 // pins and open groups are remembered on this device.
 import { signal } from '@preact/signals';
+import { useState } from 'preact/hooks';
+import type { LinkGroup } from '../core/model/types';
+import { ExtLink } from '../ui/links';
+import { LinkGroupForm, linkGroups } from './LinkForms';
 import { navItems } from '../modules';
 import type { NavDef, NavGroup } from '../modules/types';
 import { Icon } from '../ui/icons';
@@ -59,12 +63,38 @@ function Item({ n, path }: { n: NavDef; path: string }) {
   );
 }
 
+/** The lead's own link groups: fold like the others; the pencil edits; links open in a new tab. */
+function CustomGroups({ edit }: { edit: (g?: LinkGroup) => void }) {
+  return (
+    <>
+      {linkGroups().map(g => {
+        const key = 'links:' + g.id;
+        const open = openGroups.value.includes(key);
+        return (
+          <div key={g.id} class={`nav-group custom ${open ? 'open' : ''}`}>
+            <div class="nav-group-row">
+              <button type="button" class="nav-group-h" aria-expanded={open} onClick={() => toggleGroup(key)}>
+                <Icon name="chevron-right" class="caret" />{g.name}{!open && <span class="faint n">{g.links.length}</span>}
+              </button>
+              <button type="button" class="pin edit" aria-label={`Edit ${g.name}`} title="Edit group" onClick={() => edit(g)}><Icon name="edit" /></button>
+            </div>
+            {open && (g.links.length
+              ? g.links.map(l => <div key={l.id} class="nav-item"><ExtLink l={l} /></div>)
+              : <button type="button" class="nav-add" onClick={() => edit(g)}><Icon name="plus" />Add a link</button>)}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /** The PC sidebar's links. */
 export function SideNav({ path }: { path: string }) {
   const all = navItems();
   const { top, groups: g0 } = navLayout(all);
   const groups = g0.map(g => ({ ...g, items: g.items.filter(n => n.path !== '/settings') })).filter(g => g.items.length);
   const settingsItem = all.find(n => n.path === '/settings');
+  const [form, setForm] = useState<{ group?: LinkGroup } | null>(null);
   return (
     <>
       {top.map(n => <Item key={n.path} n={n} path={path} />)}
@@ -80,8 +110,11 @@ export function SideNav({ path }: { path: string }) {
           </div>
         );
       })}
+      <CustomGroups edit={g => setForm({ group: g })} />
+      <button type="button" class="nav-add" onClick={() => setForm({})}><Icon name="plus" />Add link group</button>
       <div class="grow" />
       {settingsItem && <Item n={settingsItem} path={path} />}
+      {form && <LinkGroupForm group={form.group} onClose={() => setForm(null)} />}
     </>
   );
 }
@@ -99,6 +132,7 @@ export function MoreNav() {
     </li>
   );
   const search = navItems().find(n => n.path === '/search');
+  const [form, setForm] = useState<{ group?: LinkGroup } | null>(null);
   return (
     <>
       {search && <a class="btn block" href="#/search"><Icon name="search" />Search everything</a>}
@@ -107,6 +141,14 @@ export function MoreNav() {
         const list = g.items.filter(n => !tabs.has(n.path));
         return list.length ? <section key={g.id} class="card"><div class="card-h"><h2>{g.label}</h2></div><ul class="list">{list.map(row)}</ul></section> : null;
       })}
+      {linkGroups().map(g => (
+        <section key={g.id} class="card">
+          <div class="card-h"><h2>{g.name}</h2><button class="btn sm ghost" aria-label={`Edit ${g.name}`} onClick={() => setForm({ group: g })}><Icon name="edit" />Edit</button></div>
+          {g.links.length ? <ul class="list">{g.links.map(l => <li key={l.id}><ExtLink l={l} class="row" /></li>)}</ul> : <div class="card-pad"><p class="muted small" style={{ margin: 0 }}>No links yet.</p></div>}
+        </section>
+      ))}
+      <button class="btn block" onClick={() => setForm({})}><Icon name="plus" />Add link group</button>
+      {form && <LinkGroupForm group={form.group} onClose={() => setForm(null)} />}
       <p class="faint small">Tap ☆ to pin a page to the top of this list. Pins are kept on this device.</p>
     </>
   );

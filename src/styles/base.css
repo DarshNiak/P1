@@ -682,3 +682,25 @@ span.wfh-chip { cursor: default; }
 .proj-check { display: flex; flex-direction: column; gap: 6px; }
 .proj-check .t { font-weight: 600; }
 .proj-check .s { font-size: var(--fs-sm); color: var(--text-2); }
+/* links: custom sidebar groups, member links */
+.nav-group-row { position: relative; display: flex; align-items: center; }
+.nav-group-row .pin.edit { position: absolute; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-3); cursor: pointer; opacity: 0; }
+.nav-group-row:hover .pin.edit, .nav-group-row .pin.edit:focus-visible { opacity: 1; }
+.nav-group-row .pin.edit:hover { background: var(--surface-2); color: var(--text); }
+.nav-group-row .pin.edit svg { width: 14px; height: 14px; }
+.nav-group.custom .nav-group-h { padding-right: 34px; }
+.nav-item > a .ext, .link-list .ext, .row .ext { width: 13px !important; height: 13px !important; opacity: .55; flex: none; }
+.nav-add { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; padding: 7px 12px; border: 0; background: none; cursor: pointer;
+  color: var(--text-3); font: inherit; font-size: var(--fs-sm); border-radius: var(--radius-sm); }
+.nav-add:hover { color: var(--text); background: var(--surface-2); }
+.nav-add svg { width: 15px; height: 15px; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.link-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.link-list a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius-sm); color: var(--accent); text-decoration: none; }
+.link-list a:hover { background: var(--surface-2); text-decoration: underline; }
+.link-list a svg { width: 16px; height: 16px; flex: none; }
+.link-edit { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 6px; align-items: center; }
+@media (max-width: 640px) { .link-edit { grid-template-columns: 1fr auto; } .link-edit > input:nth-child(2) { grid-column: 1; } .link-edit > .actions { grid-row: 1 / span 2; grid-column: 2; flex-direction: column; } }
+.rot-up { transform: rotate(-90deg); }
+.rot-down { transform: rotate(90deg); }

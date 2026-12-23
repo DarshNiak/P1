@@ -173,6 +173,50 @@ async function realPlan(d) {
   await d.getByRole('button', { name: 'Discard' }).last().click();
   await d.waitForURL(/#\/one-on-one$/);
 
+  // ---------- links: own groups in the side panel; useful links per member
+  const side = d.locator('aside.side, nav.side, .side').first();
+  await side.getByRole('button', { name: 'Add link group' }).click();
+  await sheet.getByLabel('Group name').fill('SAP systems');
+  await sheet.getByLabel('Name of link 1').fill('Fiori launchpad');
+  await sheet.getByLabel('Address of link 1').fill('javascript:alert(1)');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  check(await seen(sheet.getByText(/is not a web address/)), 'unsafe addresses are refused');
+  await sheet.getByLabel('Address of link 1').fill('fiori.example.com/launchpad');
+  await sheet.getByRole('button', { name: 'Add link' }).click();
+  await sheet.getByLabel('Name of link 2').fill('Basis team');
+  await sheet.getByLabel('Address of link 2').fill('basis@example.com');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  const grp = side.getByRole('button', { name: /^SAP systems/ });
+  check(await seen(grp) && (await grp.innerText()).includes('2'), 'side panel shows the new group, folded, with 2 links');
+  await grp.click();
+  const fiori = side.getByRole('link', { name: 'Fiori launchpad (opens in a new tab)' });
+  check(await fiori.getAttribute('href') === 'https://fiori.example.com/launchpad' && await fiori.getAttribute('target') === '_blank' && (await fiori.getAttribute('rel')).includes('noopener'), 'link gets https:// and opens in a new tab');
+  check(await side.getByRole('link', { name: 'Basis team (opens in a new tab)' }).getAttribute('href') === 'mailto:basis@example.com', 'an email address becomes a mail link');
+  await d.reload();
+  check(await seen(side.getByRole('link', { name: 'Fiori launchpad (opens in a new tab)' })), 'group and its open state stay after reload');
+  await d.screenshot({ path: path.join(OUT, 'm10-linkgroup.png') });
+  await side.getByRole('button', { name: 'Edit SAP systems' }).click();
+  await sheet.getByRole('button', { name: 'Remove link 2' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check(!(await side.getByRole('link', { name: /Basis team/ }).count()), 'removing a link');
+  // member links
+  await d.evaluate(() => { location.hash = '#/team'; });
+  await d.locator('main .name').filter({ hasText: /Test Member B$/ }).first().click();
+  const ul = d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'Useful links' }) });
+  await ul.getByRole('button', { name: 'Add link' }).click();
+  await sheet.getByLabel('Name of link 1').fill('Project wiki');
+  await sheet.getByLabel('Address of link 1').fill('https://wiki.example.com/client-run');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check(await ul.getByRole('link', { name: 'Project wiki (opens in a new tab)' }).getAttribute('href') === 'https://wiki.example.com/client-run', 'member profile: useful link added');
+  await side.getByRole('button', { name: 'Edit SAP systems' }).click();
+  await sheet.getByRole('button', { name: 'Delete group' }).click();
+  await d.getByRole('button', { name: 'Delete' }).last().click();
+  await d.getByText('Deleted SAP systems').waitFor();
+  check(!(await side.getByRole('button', { name: /^SAP systems/ }).count()), 'deleting the group');
+
   // ---------- work from home: usual days, a swap for one week, temporary WFH, in the office instead
   await d.evaluate(() => { location.hash = '#/team'; });
   await d.locator('main .name').filter({ hasText: /Test Member A$/ }).first().click();

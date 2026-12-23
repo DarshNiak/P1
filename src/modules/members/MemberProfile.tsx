@@ -12,6 +12,8 @@ import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { MemberActivity } from './MemberActivity';
 import { MemberForm } from './MemberForm';
+import { MemberLinksForm } from '../../app/LinkForms';
+import { LinkList } from '../../ui/links';
 
 const RECOGNITION: Record<string, string> = { public: 'In public', private: 'In private', written: 'In writing' };
 
@@ -69,6 +71,8 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
 
       {!archived && <MemberActivity m={m} />}
 
+      <MemberLinks m={m} />
+
       <div class="grid2">
         <Card title="Work">
           <Details showEmpty={full} rows={[
@@ -118,6 +122,19 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
 
       {editing && <MemberForm member={m} onClose={() => setEditing(false)} />}
     </div>
+  );
+}
+
+/** Useful links for this person (their project wiki, timesheet, CV, …); each opens in a new tab. */
+export function MemberLinks({ m, compact }: { m: Member; compact?: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const links = m.links ?? [];
+  if (compact && !links.length) return null;
+  return (
+    <Card title="Useful links" action={<button class="btn sm ghost" onClick={() => setEditing(true)}><Icon name={links.length ? 'edit' : 'plus'} />{links.length ? 'Edit' : 'Add link'}</button>}>
+      <LinkList links={links} empty="No links yet. Add their project wiki, timesheet, CV or the client's ticket queue." />
+      {editing && <MemberLinksForm m={m} onClose={() => setEditing(false)} />}
+    </Card>
   );
 }
 

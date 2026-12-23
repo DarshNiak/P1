@@ -30,6 +30,7 @@ import { growthCtx } from '../../app/data';
 import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
 import { LogForm } from '../learning/forms';
 import { ProjectsCard, ProjectsDone } from './Projects';
+import { MemberLinks } from '../members/MemberProfile';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -254,6 +255,7 @@ function Context({ m, o }: { m: Member; o: OneOnOne }) {
           ))}</ul>
         </Card>
       )}
+      <MemberLinks m={m} compact />
       <MemberReadiness m={m} compact />
       <Card title="Last 1:1s">
         {past.length === 0 ? <p class="muted small">This is the first one.</p> : (

@@ -80,6 +80,8 @@ export interface Member extends BaseRecord {
   hoursPerDay?: number;
   /** Usual work-from-home weekdays (0 = Sunday … 6 = Saturday), any number */
   wfhDays?: number[];
+  /** Useful links for this person (their project wiki, timesheet, CV, …) */
+  links?: LinkItem[];
   joinedCompanyOn?: ISODate;
   joinedTeamOn?: ISODate;
   sapSince?: ISODate;
@@ -298,6 +300,17 @@ export interface Scenario extends BaseRecord {
   hiddenIds: string[];
   status: 'open' | 'applied';
   appliedOn?: ISODate;
+}
+
+/** A link (opens in a new tab). Only http(s), mailto and tel addresses are kept. */
+export interface LinkItem { id: string; label: string; url: string }
+
+/** The lead's own group of links in the sidebar (and the phone's More page). */
+export interface LinkGroup extends BaseRecord {
+  type: 'linkGroup';
+  name: string;
+  order: number;
+  links: LinkItem[];
 }
 
 /** A change to someone's usual work-from-home days (dates inclusive): `home` = from home (a swapped-in day or a
@@ -784,6 +797,7 @@ export interface RecordMap {
   leadAssessment: LeadAssessment;
   scenario: Scenario;
   wfh: WfhChange;
+  linkGroup: LinkGroup;
 }
 export type RecordType = keyof RecordMap;
 export type AnyRecord = RecordMap[RecordType];
