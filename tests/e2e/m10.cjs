@@ -256,6 +256,16 @@ async function realPlan(d) {
   await d.waitForURL(/#\/member\/[0-9A-Z]+$/);
   check(await seen(d.getByText('Consultant')) && await seen(d.getByRole('link', { name: 'Timesheet (opens in a new tab)' })), 'Ctrl+S saves fields and links, back on the profile');
 
+  // ---------- card grids: no holes (a card sits right under the one above it in its column)
+  await d.evaluate(() => { location.hash = '#/today'; });
+  await d.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }).waitFor();
+  await d.waitForTimeout(300);
+  const gaps = await d.evaluate(() => [...document.querySelectorAll('.grid2')].flatMap(g => {
+    const cs = [...g.children].map(c => c.getBoundingClientRect()).filter(r => r.height > 0);
+    return cs.map(a => { const below = cs.filter(x => Math.abs(x.left - a.left) < 5 && x.top > a.top).sort((p, q) => p.top - q.top)[0]; return below ? Math.round(below.top - a.bottom) : null; }).filter(x => x !== null);
+  }));
+  check(gaps.length > 0 && gaps.every(g => g >= 12 && g <= 24), `Today: even gaps between cards (${gaps.join(', ')} px)`);
+
   // ---------- work from home: usual days, a swap for one week, temporary WFH, in the office instead
   await d.evaluate(() => { location.hash = '#/team'; });
   await d.locator('main .name').filter({ hasText: /Test Member A$/ }).first().click();

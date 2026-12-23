@@ -768,3 +768,6 @@ span.wfh-chip { cursor: default; }
 .person-acts { padding: 2px 0; }
 body:has(.chat-input) .toasts { bottom: calc(var(--nav-h) + 90px + env(safe-area-inset-bottom)); }
 body:has(.assistant) .fab { display: none; }
+/* masonry for two-column card grids (src/app/masonry.ts): small rows, each card spans what it needs */
+.grid2.masonry, .edit-grid.masonry { grid-auto-rows: 4px; row-gap: 0; align-items: start; }
+.grid2.masonry > *, .edit-grid.masonry > * { margin-bottom: 16px; }

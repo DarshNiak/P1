@@ -8,6 +8,7 @@ import { boot } from './app/state';
 import { preload, warmLazy } from './ui/lazy';
 import { initSync } from './app/sync';
 import { watchForUpdates } from './app/update';
+import { startMasonry } from './app/masonry';
 import { APP_NAME } from './config';
 
 const root = document.getElementById('app')!;
@@ -28,6 +29,7 @@ boot()
   .then(async () => {
     await initLock();
     render(<App />, root);
+    startMasonry();
     watchForUpdates();
     if (import.meta.env.PROD) { preload(() => import('./core/io/xlsxWrite')); warmLazy(); }
     initSync().catch(e => console.error("sync", e)); // sync problems never stop the app
