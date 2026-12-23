@@ -19,14 +19,14 @@ describe('backup files', () => {
   });
 
   it('round-trips an encrypted backup and rejects a wrong passphrase', async () => {
-    const f = await buildBackup([rec('A', 'One')], 'D1');
+    const f = await buildBackup([rec('A', 'Secret member name')], 'D1');
     const e = await encryptBackup(f, 'correct horse battery', 1000);
     const text = JSON.stringify(e);
     expect(sniff(text)).toBe('encrypted');
-    expect(text).not.toContain('One');
+    expect(text).not.toContain('Secret member name');
     await expect(readBackup(text)).rejects.toMatchObject({ code: 'passphrase' });
     await expect(readBackup(text, 'wrong passphrase')).rejects.toMatchObject({ code: 'passphrase' });
-    expect((await readBackup(text, 'correct horse battery')).records[0]).toMatchObject({ id: 'A', name: 'One' });
+    expect((await readBackup(text, 'correct horse battery')).records[0]).toMatchObject({ id: 'A', name: 'Secret member name' });
   });
 
   it('detects tampering, foreign files and newer formats', async () => {
