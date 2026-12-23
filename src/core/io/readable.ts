@@ -5,8 +5,12 @@ import { weekAlloc } from '../calc/alloc';
 import { weekStartOf, type TeamData } from '../calc/people';
 import { AUDIENCE_LABELS, POINT_STATUS_LABELS, SKILL_LEVEL_LABELS, type Member } from '../model/types';
 
-export type Cell = string | number | undefined;
-export interface Sheet { name: string; rows: Cell[][] }
+/** A clickable link: Excel shows `text` and opens `url`; CSV gets the address. */
+export interface LinkCell { text: string; url: string }
+export type Cell = string | number | LinkCell | undefined;
+/** `wrap`: long text wraps inside its cell (notes). */
+export interface Sheet { name: string; rows: Cell[][]; wrap?: boolean }
+export const isLinkCell = (c: Cell): c is LinkCell => typeof c === 'object' && c !== null && 'url' in c;
 
 export function readableSheets(td: TeamData, all: { leaves?: boolean } = {}): Sheet[] {
   const people = [...(td.me ? [td.me] : []), ...td.members];
@@ -62,7 +66,7 @@ export function readableSheets(td: TeamData, all: { leaves?: boolean } = {}): Sh
 // ---------------- CSV
 const csvCell = (c: Cell) => {
   if (c === undefined) return '';
-  let s = String(c);
+  let s = isLinkCell(c) ? c.url : String(c);
   // spreadsheet formula injection: a cell that starts with = + - @ is read as text
   if (/^[=+\-@\t\r]/.test(s) && typeof c !== 'number') s = `'${s}`;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

@@ -525,6 +525,8 @@ export interface LearningItem extends BaseRecord {
   type: 'learningItem';
   memberId: string;
   title: string;
+  /** The library topic it was assigned from, if any */
+  topicId?: string;
   kind: LearningKind;
   provider?: string;
   url?: string;
@@ -540,6 +542,21 @@ export interface LearningItem extends BaseRecord {
   doneOn?: ISODate;
   evidenceUrl?: string;
   cert?: { examDate?: ISODate; result?: 'pass' | 'fail'; resultOn?: ISODate; credentialUrl?: string };
+  note?: string;
+}
+
+/** A topic in the lead's learning library: a pool to share (export) and to assign to people as learning items. */
+export interface LearningTopic extends BaseRecord {
+  type: 'learningTopic';
+  title: string;
+  /** Free text, e.g. "CAP", "ABAP Cloud", "Fiori" (suggested from the ones already used) */
+  area?: string;
+  kind: LearningKind;
+  /** Where it comes from, e.g. "SAP Learning", "openSAP", "internal wiki" */
+  source?: string;
+  links: LinkItem[];
+  hours?: number;
+  skillIds: string[];
   note?: string;
 }
 
@@ -785,6 +802,7 @@ export interface RecordMap {
   skillAssessment: SkillAssessment;
   learningItem: LearningItem;
   learningLog: LearningLog;
+  learningTopic: LearningTopic;
   opportunity: Opportunity;
   report: Report;
   objective: Objective;

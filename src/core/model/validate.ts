@@ -4,7 +4,7 @@ import { DEFAULTS, MEMBER_COLOURS } from '../../config';
 import { isValidISODate, isValidMMDD } from '../dates';
 import { ulid } from '../ids';
 import type {
-  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, WfhChange, LinkGroup, LinkItem, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
+  Allocation, AnyRecord, AssessSource, Opportunity, Report, Objective, TeamKeyResult, Reminder, AiExchange, AiSuggestion, TeamEvent, BuddyPair, TeamIdea, LeadAssessment, Scenario, WfhChange, LinkGroup, LinkItem, AutoMetric, CheckIn, Goal, KeyResult, LearningItem, LearningLog, LearningTopic, Skill, SkillAssessment, SkillLevel, ConnectorConfig, DutyDay, Leave, TimesheetCheck, HolidayCalendar, ImportBatch, ImportMapping, Project, Workload, LeadReflection, Member, Note, NudgeState, OneOnOne, OpenPoint, PersonalItem, PointOwner, Pulse, Scale5, Settings, Stakeholder, Win,
 } from './types';
 
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -542,13 +542,21 @@ export function normaliseLearningItem(r: Partial<LearningItem>): Fields<Learning
   } : undefined;
   const ord = Number(r.order);
   return {
-    memberId: str(r.memberId, 64), title: str(r.title, 200), kind, provider: optStr(r.provider, 80), url: urlOrUndef(r.url),
+    memberId: str(r.memberId, 64), title: str(r.title, 200), topicId: optStr(r.topicId, 64), kind, provider: optStr(r.provider, 80), url: urlOrUndef(r.url),
     skillIds: ids(r.skillIds, 20), goalId: optStr(r.goalId, 64), path: optStr(r.path, 80),
     order: Number.isFinite(ord) && r.order !== undefined ? Math.round(ord) : undefined, plannedHours: num(r.plannedHours, 0, 1000),
     status, start: optDate(r.start), due: optDate(r.due), doneOn: status === 'done' ? optDate(r.doneOn) : undefined,
     evidenceUrl: urlOrUndef(r.evidenceUrl), cert, note: optStr(r.note, 2000),
   };
 }
+export function normaliseLearningTopic(r: Partial<LearningTopic>): Fields<LearningTopic> {
+  return {
+    title: str(r.title, 200), area: optStr(r.area, 60), kind: oneOf(r.kind, LEARN_KINDS, 'course'), source: optStr(r.source, 80),
+    links: normaliseLinks(r.links).map(({ fav: _f, ...l }) => l), hours: num(r.hours, 0, 1000), skillIds: ids(r.skillIds, 20), note: optStr(r.note, 4000),
+  };
+}
+export function validateLearningTopic(t: Fields<LearningTopic>): string[] { return t.title ? [] : ['Give the topic a name.']; }
+
 export function validateLearningItem(i: Fields<LearningItem>): string[] {
   const e: string[] = [];
   if (!i.memberId) e.push('Pick a member.');
@@ -731,6 +739,7 @@ export function checkRecord(r: AnyRecord): { record: AnyRecord; errors: string[]
     case 'skill': { const f = normaliseSkill(r); return { record: { ...base, ...f } as AnyRecord, errors: validateSkill(f) }; }
     case 'skillAssessment': { const f = normaliseAssessment(r); return { record: { ...base, ...f } as AnyRecord, errors: validateAssessment(f) }; }
     case 'learningItem': { const f = normaliseLearningItem(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningItem(f) }; }
+    case 'learningTopic': { const f = normaliseLearningTopic(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningTopic(f) }; }
     case 'learningLog': { const f = normaliseLearningLog(r); return { record: { ...base, ...f } as AnyRecord, errors: validateLearningLog(f) }; }
     case 'opportunity': { const f = normaliseOpportunity(r); return { record: { ...base, ...f } as AnyRecord, errors: validateOpportunity(f) }; }
     case 'objective': { const f = normaliseObjective(r); return { record: { ...base, ...f } as AnyRecord, errors: validateObjective(f) }; }

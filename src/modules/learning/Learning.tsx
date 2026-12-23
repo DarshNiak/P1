@@ -12,6 +12,7 @@ import { app, members, run, settings } from '../../app/state';
 import { Avatar, Card, Chip, Empty } from '../../ui/bits';
 import { Icon } from '../../ui/icons';
 import { ItemForm, LogForm, TemplateSheet } from './forms';
+import { LibraryCard } from './Library';
 
 const h = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} h`;
 
@@ -41,12 +42,13 @@ export function LearningPage() {
   const items = app.repo.list('learningItem');
   const logs = app.repo.list('learningLog');
   const certs = certifications(items).filter(i => i.cert?.result !== 'pass' || (i.cert.resultOn ?? '') >= addDays(today, -365));
-  if (!people.length) return <div class="page"><Card><Empty icon="cap" title="Add your team first" action={<a class="btn primary" href="#/team">Team</a>}>Learning belongs to people.</Empty></Card></div>;
+  if (!people.length) return <div class="page"><Card><Empty icon="cap" title="Add your team first" action={<><a class="btn primary" href="#/team">Team</a><a class="btn" href="#/learning/library">Learning library</a></>}>Learning belongs to people. The library of topics works without them.</Empty></Card></div>;
   return (
     <div class="page">
       <div class="page-head">
         <div class="grow"><h1>Learning</h1><p class="muted small">Pace is the average of the last 4 weeks. Target {h(settings().learningHoursTarget ?? 4)} a week, {h(settings().benchLearningHours ?? 10)} on bench.</p></div>
         <div class="actions">
+          <a class="btn" href="#/learning/library"><Icon name="cap" />Library</a>
           <button class="btn" onClick={() => setSheet({ add: true })}><Icon name="plus" />Learning item</button>
           <button class="btn primary" onClick={() => setSheet({ log: true })}><Icon name="clock" />Log hours</button>
         </div>
@@ -73,6 +75,7 @@ export function LearningPage() {
           })}
         </ul>
       </Card>
+      <LibraryCard />
       <Card title="Certifications">
         {!certs.length ? <p class="muted small" style={{ margin: 0 }}>None planned. Add a learning item of kind "Certification" with its exam date.</p> : (
           <ul class="list">{certs.map(i => (

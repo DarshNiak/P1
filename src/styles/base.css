@@ -239,12 +239,12 @@ table.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 }
 @media (min-width: 900px) { .toasts { bottom: 24px; left: var(--side-w); } }
 .toast {
-  pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 520px; width: max-content;
+  pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: min(520px, 100%); width: max-content; box-sizing: border-box; overflow-wrap: anywhere;
   background: #1b1f27; color: #f3f4f6; padding: 10px 10px 10px 16px; border-radius: 12px; box-shadow: var(--shadow-lg);
   font-size: var(--fs-sm); animation: up .18s ease-out;
 }
 .toast.error { background: #7f1d1d; }
-.toast button { background: transparent; border: 0; color: #a5b4fc; font-weight: 700; cursor: pointer; padding: 6px 8px; min-height: 36px; border-radius: 8px; }
+.toast button { flex: none; white-space: nowrap; background: transparent; border: 0; color: #a5b4fc; font-weight: 700; cursor: pointer; padding: 6px 8px; min-height: 36px; border-radius: 8px; }
 .toast button:hover { background: rgba(255, 255, 255, .08); }
 
 /* ---------- Empty states, banners */
@@ -774,3 +774,17 @@ body:has(.assistant) .fab { display: none; }
 /* side-panel links: the star takes the place of the "opens in new tab" mark when shown */
 .nav-item.ext-item:hover .ext, .nav-item.ext-item:focus-within .ext, .nav-item.ext-item:has(.pin.on) .ext { visibility: hidden; }
 .nav-row.ext-item .ext { display: none; }
+/* learning library */
+.lib-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.lib-tools .input.grow { flex: 1; min-width: 200px; }
+.lib-tools select.input { width: auto; }
+.lib-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 4;
+  background: var(--bg); padding: 6px 0; }
+.lib-bar .check { min-height: 36px; }
+.lib-row { padding: 12px 16px; }
+.lib-row > input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.lib-row.on { background: var(--accent-soft); }
+.lib-note { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lib-links .btn { min-height: 32px; max-width: 100%; }
+.toast > span:first-child, .toast > div:first-child { min-width: 0; }
