@@ -788,3 +788,5 @@ body:has(.assistant) .fab { display: none; }
 .lib-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .lib-links .btn { min-height: 32px; max-width: 100%; }
 .toast > span:first-child, .toast > div:first-child { min-width: 0; }
+.lib-no { color: var(--text-3); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.row-no { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }

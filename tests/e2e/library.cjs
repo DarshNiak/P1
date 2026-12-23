@@ -53,6 +53,7 @@ const seen = loc => loc.first().waitFor({ timeout: 4000 }).then(() => true, () =
     links: [['Course', 'learning.sap.com/cap-basics'], ['Capire', 'https://cap.cloud.sap/docs/']] });
   await addTopic({ name: 'ABAP Cloud developer', area: 'ABAP Cloud', kind: 'Certification', source: 'SAP Learning', hours: 40, links: [['Exam page', 'https://learning.sap.com/certifications/abap-cloud']] });
   await addTopic({ name: 'CDS views deep dive', area: 'CAP', kind: 'Reading', source: 'SAP Community blog', links: [['Blog', 'https://community.sap.com/cds']] });
+  check(await seen(d.locator('.lib-no').filter({ hasText: '3.' })), 'new topics get the next order number (1, 2, 3)');
   const cap = d.locator('section.card').filter({ has: d.getByRole('heading', { name: 'CAP', exact: true }) });
   check(await cap.locator('.lib-row').count() === 2, 'topics are grouped by area (CAP has 2)');
   check(await seen(cap.getByText('Course · SAP Learning · 8 h')) && await seen(cap.getByText(/Start with the bookshop sample/)), 'row shows type, source, hours and notes');
@@ -80,6 +81,13 @@ const seen = loc => loc.first().waitFor({ timeout: 4000 }).then(() => true, () =
   check(raw.includes('Target="https://learning.sap.com/cap-basics" TargetMode="External"') && raw.includes('Target="https://cap.cloud.sap/docs/"'), 'links are clickable hyperlinks in Excel');
   check(raw.includes('Skip chapter 4.') && raw.includes('wrapText="1"'), 'notes exported and wrapped');
   check(raw.includes('>Link 1<') && raw.includes('>Link 2<'), 'one column per link');
+  check(raw.includes('>No.<') && raw.indexOf('CAP Node.js basics') < raw.indexOf('ABAP Cloud developer'), 'Excel has a No. column and follows the order numbers (1 CAP, 2 ABAP)');
+  // renumber: CDS views first in its area
+  await d.getByRole('button', { name: 'CDS views deep dive', exact: true }).click();
+  await sheet.getByLabel('Order no.').fill('0');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check((await cap.locator('.lib-row .t').first().innerText()).includes('CDS views'), 'changing the order number re-sorts within the area');
 
   // assign
   await d.getByRole('button', { name: 'Assign to people' }).click();

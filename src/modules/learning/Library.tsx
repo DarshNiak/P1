@@ -24,8 +24,12 @@ const kindOptions = (Object.keys(LEARNING_KIND_LABELS) as LearningKind[]).map(k 
 const NO_AREA = 'No area';
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+/** By order number (topics without one last), then name. */
+export const byOrder = (a: LearningTopic, b: LearningTopic) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.title.localeCompare(b.title);
 export const libraryTopics = () => app.repo.list('learningTopic').slice()
-  .sort((a, b) => (a.area ?? '~').localeCompare(b.area ?? '~') || a.title.localeCompare(b.title));
+  .sort((a, b) => (a.area ?? '~').localeCompare(b.area ?? '~') || byOrder(a, b));
+const nextOrder = () => Math.floor(Math.max(0, ...app.repo.list('learningTopic').map(t => t.order ?? 0))) + 1;
+const no = (t: LearningTopic) => (t.order !== undefined ? `${t.order}` : '');
 
 /** People who have a learning item made from this topic (not dropped). */
 function assignedTo(topicId: string): string[] {
@@ -37,9 +41,10 @@ function assignedTo(topicId: string): string[] {
 export function librarySheet(topics: LearningTopic[]): XSheet {
   const skills = new Map(allSkills().map(s => [s.id, s.name]));
   const maxLinks = Math.max(1, ...topics.map(t => t.links.length));
-  const head: Cell[] = ['Topic', 'Area', 'Type', 'Source', 'Est. hours', 'Skills', 'Notes', ...Array.from({ length: maxLinks }, (_, i) => (maxLinks === 1 ? 'Link' : `Link ${i + 1}`))];
+  topics = topics.slice().sort(byOrder);
+  const head: Cell[] = ['No.', 'Topic', 'Area', 'Type', 'Source', 'Est. hours', 'Skills', 'Notes', ...Array.from({ length: maxLinks }, (_, i) => (maxLinks === 1 ? 'Link' : `Link ${i + 1}`))];
   const rows: Cell[][] = topics.map(t => [
-    t.title, t.area, LEARNING_KIND_LABELS[t.kind], t.source, t.hours, t.skillIds.map(id => skills.get(id)).filter(Boolean).join(', ') || undefined, t.note,
+    t.order, t.title, t.area, LEARNING_KIND_LABELS[t.kind], t.source, t.hours, t.skillIds.map(id => skills.get(id)).filter(Boolean).join(', ') || undefined, t.note,
     ...t.links.map(l => ({ text: l.label || l.url, url: l.url })),
   ]);
   return { name: 'Learning library', rows: [head, ...rows], wrap: true };
@@ -53,7 +58,7 @@ export function LibraryPage() {
   const [sheet, setSheet] = useState<null | { edit?: LearningTopic } | { assign: string[] }>(null);
   const areas = useMemo(() => [...new Set(all.map(t => t.area).filter(Boolean))].sort() as string[], [all]);
   const shown = all.filter(t => (!area || (area === NO_AREA ? !t.area : t.area === area))
-    && (!q || norm([t.title, t.area, t.source, t.note, ...t.links.map(l => `${l.label} ${l.url}`)].join(' ')).includes(norm(q))));
+    && (!q || norm([no(t), t.title, t.area, t.source, t.note, ...t.links.map(l => `${l.label} ${l.url}`)].join(' ')).includes(norm(q))));
   const pickedTopics = all.filter(t => picked.includes(t.id));
   const allShownPicked = shown.length > 0 && shown.every(t => picked.includes(t.id));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
@@ -124,7 +129,7 @@ function TopicRow({ t, on, toggle, open }: { t: LearningTopic; on: boolean; togg
     <li class={`item lib-row ${on ? 'on' : ''}`}>
       <input type="checkbox" checked={on} onChange={toggle} aria-label={`Select ${t.title}`} />
       <div class="grow">
-        <button type="button" class="plain t" onClick={open}>{t.title}</button>
+        <button type="button" class="plain t" onClick={open}>{t.order !== undefined && <span class="lib-no" aria-hidden="true">{t.order}.</span>}{t.title}</button>
         <div class="s">{meta}{who.length ? ` · assigned to ${who.join(', ')}` : ''}</div>
         {t.note && <p class="lib-note">{t.note}</p>}
         {t.links.length > 0 && <div class="lib-links">{t.links.map(l => <ExtLink key={l.id} l={l} class="btn sm ghost" />)}</div>}
@@ -136,7 +141,7 @@ function TopicRow({ t, on, toggle, open }: { t: LearningTopic; on: boolean; togg
 
 export function TopicForm({ topic, areas, onClose }: { topic?: LearningTopic; areas: string[]; onClose: () => void }) {
   const [f, set] = useForm({
-    title: topic?.title ?? '', area: topic?.area ?? '', kind: (topic?.kind ?? 'course') as LearningKind, source: topic?.source ?? '',
+    title: topic?.title ?? '', order: topic ? topic.order : nextOrder() as number | undefined, area: topic?.area ?? '', kind: (topic?.kind ?? 'course') as LearningKind, source: topic?.source ?? '',
     hours: topic?.hours, skillIds: topic?.skillIds ?? [] as string[], note: topic?.note ?? '',
   });
   const [rows, setRows] = useDrafts(topic?.links);
@@ -148,7 +153,7 @@ export function TopicForm({ topic, areas, onClose }: { topic?: LearningTopic; ar
     const { links, problems: p } = checkDrafts(rows);
     if (!f.title.trim()) p.unshift('Give the topic a name.');
     if (p.length) { setProblems(p); return; }
-    const fields = { title: f.title.trim(), area: f.area.trim(), kind: f.kind, source: f.source.trim(), hours: f.hours, skillIds: f.skillIds, note: f.note, links: links.map(({ fav: _f, ...l }) => l) };
+    const fields = { title: f.title.trim(), order: f.order, area: f.area.trim(), kind: f.kind, source: f.source.trim(), hours: f.hours, skillIds: f.skillIds, note: f.note, links: links.map(({ fav: _f, ...l }) => l) };
     const label = topic ? `Saved: ${fields.title}` : `Added to the library: ${fields.title}`;
     const res = await run(label, () => (topic ? app.cmd.update('learningTopic', topic.id, fields, label) : app.cmd.create('learningTopic', fields, label)));
     if (res.ok) onClose(); else setProblems(res.problems);
@@ -166,7 +171,10 @@ export function TopicForm({ topic, areas, onClose }: { topic?: LearningTopic; ar
       footer={<>{topic && <button type="button" class="btn ghost danger" onClick={remove}>Delete</button>}<span class="spacer" /><button type="button" class="btn" onClick={onClose}>Cancel</button><button type="submit" form="topic-form" class="btn primary">Save</button></>}>
       <form id="topic-form" class="form" onSubmit={save}>
         <Errors list={problems} />
-        <Text label="Name" value={f.title} set={v => set('title', v)} placeholder="CAP (Node.js) – getting started" maxLength={200} autoFocus={!topic} />
+        <div class="row-no">
+          <NumberField label="Order no." value={f.order} set={v => set('order', v)} min={0} step={1} />
+          <Text label="Name" value={f.title} set={v => set('title', v)} placeholder="CAP (Node.js) – getting started" maxLength={200} autoFocus={!topic} />
+        </div>
         <div class="row2">
           <Text label="Area" value={f.area} set={v => set('area', v)} list="topic-areas" placeholder="CAP, ABAP Cloud, Fiori…" maxLength={60} />
           <Select label="Type" value={f.kind} set={v => set('kind', v)} options={kindOptions} />
@@ -198,13 +206,13 @@ function AssignSheet({ topics, onClose, onDone }: { topics: LearningTopic[]; onC
   const [problems, setProblems] = useState<string[]>([]);
   const items = app.repo.list('learningItem');
   const has = (m: string, t: string) => items.some(i => i.memberId === m && i.topicId === t && i.status !== 'dropped');
-  const pairs = who.flatMap(m => topics.filter(t => !has(m, t.id)).map(t => ({ m, t })));
+  const pairs = who.flatMap(m => topics.slice().sort(byOrder).filter(t => !has(m, t.id)).map(t => ({ m, t })));
   const skipped = who.length * topics.length - pairs.length;
   const assign = async () => {
     if (!who.length) { setProblems(['Pick at least one person.']); return; }
     if (!pairs.length) { setProblems(['Everyone picked already has these topics.']); return; }
     const changes: Change[] = pairs.map(({ m, t }) => ({ id: ulid(), type: 'learningItem', next: {
-      memberId: m, topicId: t.id, title: t.title, kind: t.kind, provider: t.source, url: t.links[0]?.url, plannedHours: t.hours,
+      memberId: m, topicId: t.id, title: t.title, order: t.order, kind: t.kind, provider: t.source, url: t.links[0]?.url, plannedHours: t.hours,
       skillIds: t.skillIds, status: 'planned', due, path: path.trim() || undefined,
       note: [t.note, ...t.links.slice(1).map(l => `${linkLabel(l)}: ${l.url}`)].filter(Boolean).join('\n') || undefined,
     } }));

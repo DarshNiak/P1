@@ -551,7 +551,7 @@ export function normaliseLearningItem(r: Partial<LearningItem>): Fields<Learning
 }
 export function normaliseLearningTopic(r: Partial<LearningTopic>): Fields<LearningTopic> {
   return {
-    title: str(r.title, 200), area: optStr(r.area, 60), kind: oneOf(r.kind, LEARN_KINDS, 'course'), source: optStr(r.source, 80),
+    title: str(r.title, 200), order: num(r.order, 0, 99999), area: optStr(r.area, 60), kind: oneOf(r.kind, LEARN_KINDS, 'course'), source: optStr(r.source, 80),
     links: normaliseLinks(r.links).map(({ fav: _f, ...l }) => l), hours: num(r.hours, 0, 1000), skillIds: ids(r.skillIds, 20), note: optStr(r.note, 4000),
   };
 }

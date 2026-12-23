@@ -549,6 +549,8 @@ export interface LearningItem extends BaseRecord {
 export interface LearningTopic extends BaseRecord {
   type: 'learningTopic';
   title: string;
+  /** The lead's own order number (sorts the library and the Excel export) */
+  order?: number;
   /** Free text, e.g. "CAP", "ABAP Cloud", "Fiori" (suggested from the ones already used) */
   area?: string;
   kind: LearningKind;
