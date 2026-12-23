@@ -44,19 +44,21 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
   const ids = { A: await idOf('Test Member A'), B: await idOf('Test Member B'), C: await idOf('Test Member C') };
   const editMember = async (id, fn) => {
     await hash(`#/member/${id}`);
-    await d.getByRole('button', { name: 'Edit', exact: true }).click();
+    await d.getByRole('link', { name: 'Edit', exact: true }).click();
+    await d.locator('#member-edit-form').waitFor();
     await fn();
-    await sheet.getByRole('button', { name: 'Save' }).click();
-    await sheet.waitFor({ state: 'detached' });
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await d.waitForURL(/#\/member\/[0-9A-Z]+$/);
   };
+
   await editMember(ids.A, async () => {
-    await sheet.getByLabel('Background (track)').selectOption('sap-experienced');
-    await sheet.getByLabel('Birthday: month').selectOption('02');
-    await sheet.getByLabel('Birthday: day').selectOption('19');
-    await sheet.getByLabel('Personal goals').fill('Run a half marathon');
+    await d.locator('#member-edit-form').getByLabel('Background (track)').selectOption('sap-experienced');
+    await d.locator('#member-edit-form').getByLabel('Birthday: month').selectOption('02');
+    await d.locator('#member-edit-form').getByLabel('Birthday: day').selectOption('19');
+    await d.locator('#member-edit-form').getByLabel('Personal goals').fill('Run a half marathon');
   });
-  await editMember(ids.B, async () => { await sheet.getByLabel('Background (track)').selectOption('new-to-sap'); });
-  await editMember(ids.C, async () => { await sheet.getByLabel('Background (track)').selectOption('new-to-sap'); });
+  await editMember(ids.B, async () => { await d.locator('#member-edit-form').getByLabel('Background (track)').selectOption('new-to-sap'); });
+  await editMember(ids.C, async () => { await d.locator('#member-edit-form').getByLabel('Background (track)').selectOption('new-to-sap'); });
 
   await nav('Today');
   check(await seen(d.getByText(/birthday on Fri/)), 'R15: the shared birthday in 2 days is on Today');

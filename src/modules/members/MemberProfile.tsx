@@ -11,7 +11,6 @@ import { BuddyLine } from '../events/Events';
 import { Icon } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { MemberActivity } from './MemberActivity';
-import { MemberForm } from './MemberForm';
 import { MemberLinksForm } from '../../app/LinkForms';
 import { LinkList } from '../../ui/links';
 
@@ -23,7 +22,6 @@ function since(d: string | undefined, today: string) {
 
 export function MemberProfile({ params }: { params: Record<string, string> }) {
   const m = app.repo.find('member', params.id);
-  const [editing, setEditing] = useState(false);
   if (!m) return <div class="page"><Card><Empty icon="users" title="Member not found" action={<a class="btn" href="#/team">Back to team</a>}>It may have been deleted.</Empty></Card></div>;
 
   const full = isFull();
@@ -60,7 +58,7 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
             </div>
           </div>
           <div class="actions">
-            <button class="btn" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>
+            <a class="btn" href={`#/member/${m.id}/edit`}><Icon name="edit" />Edit</a>
             {!m.isMe && <a class="btn" href={`#/reports/new/year/${m.id}`}><Icon name="file" />Year in review</a>}
             {!m.isMe && (archived
               ? <><button class="btn" onClick={restore}><Icon name="restore" />Restore</button><button class="btn danger" onClick={purge}><Icon name="trash" />Delete</button></>
@@ -120,7 +118,6 @@ export function MemberProfile({ params }: { params: Record<string, string> }) {
 
       {full && <p class="faint xs">Added {formatDate(m.createdAt.slice(0, 10))} · last changed {formatDate(m.updatedAt.slice(0, 10))}</p>}
 
-      {editing && <MemberForm member={m} onClose={() => setEditing(false)} />}
     </div>
   );
 }

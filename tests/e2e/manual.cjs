@@ -82,10 +82,10 @@ const NOW = new Date('2027-01-13T10:00:00'); // a Wednesday; week of Mon 11 Jan
     await d.goto(URL + '#/allocation');
     const href = await d.locator(`table.agrid a[title="${name}"]`).getAttribute('href');
     await d.goto(URL + '#/member/' + href.split('/').pop());
-    await d.getByRole('button', { name: 'Edit', exact: true }).click();
-    await sheet.getByLabel('Hours per day').fill(v);
-    await sheet.getByRole('button', { name: 'Save' }).click();
-    await sheet.waitFor({ state: 'detached' }); // the form closes once the change is stored (an older "Saved" toast may still show)
+    await d.getByRole('link', { name: 'Edit', exact: true }).click();
+    await d.getByLabel('Hours per day').fill(v);
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await d.waitForURL(/#\/member\/[0-9A-Z]+$/); // back on the profile once the change is stored (an older "Saved" toast may still show)
   };
   await editHours('Test Member C', '7');
   await d.goto(URL + '#/settings');

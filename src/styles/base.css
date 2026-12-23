@@ -714,3 +714,15 @@ span.wfh-chip { cursor: default; }
 .fav-links { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
 .fav-links .btn { max-width: 260px; }
 .fav-links .btn svg { width: 14px; height: 14px; }
+/* member edit page */
+.member-edit { max-width: 1180px; }
+.edit-tools { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 4; display: flex; flex-direction: column; gap: 8px; padding: 10px 0; background: var(--bg); }
+.search-field { position: relative; display: flex; align-items: center; }
+.search-field > svg { position: absolute; left: 12px; width: 18px; height: 18px; color: var(--text-3); pointer-events: none; }
+.search-field .input { padding-left: 38px; padding-right: 40px; }
+.search-field .icon-btn { position: absolute; right: 4px; }
+.sec-jump { gap: 4px; }
+.edit-grid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 1100px) { .edit-grid { grid-template-columns: 1fr 1fr; } .edit-grid > .wide { grid-column: 1 / -1; } }
+.edit-grid > section { scroll-margin-top: 120px; }
+@media (max-width: 640px) { .hide-phone { display: none; } }

@@ -137,15 +137,15 @@ async function addMember(page, name) {
   // ---------- conflict: same member changed on both before syncing
   await phone.setOffline(true);
   await d.getByText('Test Member A').first().click();
-  await d.getByRole('button', { name: 'Edit' }).click();
+  await d.getByRole('link', { name: 'Edit', exact: true }).click();
   await d.getByLabel('Role / designation').fill('Role from PC');
-  await d.getByRole('button', { name: 'Save' }).click();
+  await d.getByRole('button', { name: 'Save', exact: true }).click();
   await waitSynced(d);
   await p.goto(URL + '#/team');
   await p.getByText('Test Member A').first().click();
-  await p.getByRole('button', { name: 'Edit' }).click();
+  await p.getByRole('link', { name: 'Edit', exact: true }).click();
   await p.getByLabel('Role / designation').fill('Role from phone');
-  await p.getByRole('button', { name: 'Save' }).click();
+  await p.getByRole('button', { name: 'Save', exact: true }).click();
   await phone.setOffline(false);
   await p.evaluate(() => window.dispatchEvent(new Event('online')));
   await p.locator('.sync-ind.attention').waitFor({ timeout: 20000 }).catch(async e => {

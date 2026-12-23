@@ -228,13 +228,41 @@ async function realPlan(d) {
   await d.getByText('Deleted SAP systems').waitFor();
   check(!(await side.getByRole('button', { name: /^SAP systems/ }).count()), 'deleting the group');
 
+  // ---------- member edit: full page with a field search and section jumps
+  await d.evaluate(() => { location.hash = '#/team'; });
+  await d.locator('main .name').filter({ hasText: /Test Member C$/ }).first().click();
+  await d.getByRole('link', { name: 'Edit', exact: true }).click();
+  await d.getByRole('heading', { name: 'Edit Test Member C' }).waitFor();
+  check(await d.locator('nav.side').isVisible(), 'edit page keeps the left panel');
+  check(await d.locator('.edit-grid > section').count() === 7, 'all 7 sections on the page');
+  const find = d.getByLabel('Find a field');
+  await find.fill('birth');
+  check(await d.locator('.edit-grid > section').count() === 1 && await seen(d.getByLabel('Birthday: month')) && !(await d.getByLabel('Full name').count()), 'search "birth" shows only the birthday field');
+  await find.fill('wfh');
+  check(await seen(d.getByRole('group', { name: 'Usual work-from-home days' })), 'search "wfh" finds the work-from-home days');
+  await find.fill('zzz');
+  check(await seen(d.getByText('No field matches “zzz”.')), 'no match says so');
+  await find.press('Escape');
+  check(await d.locator('.edit-grid > section').count() === 7, 'Escape clears the search');
+  await d.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Useful links' }).click();
+  await d.getByLabel('Name of link 1').fill('Timesheet');
+  await d.getByLabel('Address of link 1').fill('timesheet.example.com');
+  await d.getByLabel('Role / designation').fill('Consultant');
+  await d.screenshot({ path: path.join(OUT, 'm10-member-edit.png') });
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  check(await seen(d.getByRole('heading', { name: 'Leave without saving?' })), 'cancel with changes asks first');
+  await d.getByRole('button', { name: 'Cancel' }).last().click();
+  await d.getByLabel('Role / designation').press('Control+s');
+  await d.waitForURL(/#\/member\/[0-9A-Z]+$/);
+  check(await seen(d.getByText('Consultant')) && await seen(d.getByRole('link', { name: 'Timesheet (opens in a new tab)' })), 'Ctrl+S saves fields and links, back on the profile');
+
   // ---------- work from home: usual days, a swap for one week, temporary WFH, in the office instead
   await d.evaluate(() => { location.hash = '#/team'; });
   await d.locator('main .name').filter({ hasText: /Test Member A$/ }).first().click();
-  await d.getByRole('button', { name: 'Edit', exact: true }).click();
-  await sheet.getByRole('group', { name: 'Usual work-from-home days' }).getByRole('button', { name: 'Thu' }).click();
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  await sheet.waitFor({ state: 'detached' });
+  await d.getByRole('link', { name: 'Edit', exact: true }).click();
+  await d.getByRole('group', { name: 'Usual work-from-home days' }).getByRole('button', { name: 'Thu' }).click();
+  await d.getByRole('button', { name: 'Save', exact: true }).click();
+  await d.waitForURL(/#\/member\/[0-9A-Z]+$/);
   check(await seen(d.getByText(/Work from home:.*Thu/)), 'profile shows the usual WFH day');
   await d.evaluate(() => { location.hash = '#/leave'; });
   const wfh = d.locator('section[aria-label="Work from home"]');
