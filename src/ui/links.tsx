@@ -15,12 +15,27 @@ export function ExtLink({ l, class: cls }: { l: LinkItem; class?: string }) {
   );
 }
 
-export function LinkList({ links, empty }: { links: LinkItem[]; empty?: string }) {
+export function LinkList({ links, empty, onFav }: { links: LinkItem[]; empty?: string; onFav?: (id: string) => void }) {
   if (!links.length) return empty ? <p class="muted small" style={{ margin: 0 }}>{empty}</p> : null;
-  return <ul class="link-list">{links.map(l => <li key={l.id}><ExtLink l={l} /></li>)}</ul>;
+  return (
+    <ul class="link-list">{links.map(l => (
+      <li key={l.id} class={onFav ? 'with-fav' : ''}>
+        <ExtLink l={l} />
+        {onFav && <button type="button" class={`pin ${l.fav ? 'on' : ''}`} aria-pressed={!!l.fav} title={l.fav ? 'Favourite: shown in 1:1s' : 'Mark as favourite (shown in 1:1s)'}
+          aria-label={l.fav ? `Remove ${linkLabel(l)} from favourites` : `Mark ${linkLabel(l)} as favourite`} onClick={() => onFav(l.id)}><Icon name="star" /></button>}
+      </li>
+    ))}</ul>
+  );
 }
 
-export interface LinkDraft { id: string; label: string; url: string }
+/** Favourite links as a compact row (top of a 1:1). */
+export function FavLinks({ links }: { links?: LinkItem[] }) {
+  const fav = (links ?? []).filter(l => l.fav);
+  if (!fav.length) return null;
+  return <nav class="fav-links" aria-label="Favourite links">{fav.map(l => <ExtLink key={l.id} l={l} class="btn sm" />)}</nav>;
+}
+
+export interface LinkDraft { id: string; label: string; url: string; fav?: boolean }
 export const newDraft = (): LinkDraft => ({ id: ulid(), label: '', url: '' });
 /** The rows that will be saved, and a problem per row that has a name but an address that cannot be used. */
 export function checkDrafts(rows: LinkDraft[]): { links: LinkItem[]; problems: string[] } {
@@ -30,7 +45,7 @@ export function checkDrafts(rows: LinkDraft[]): { links: LinkItem[]; problems: s
     if (!r.url.trim()) { if (r.label.trim()) problems.push(`Link ${i + 1} (${r.label.trim()}) needs an address.`); return; }
     const url = cleanUrl(r.url);
     if (!url) problems.push(`Link ${i + 1}: "${r.url.trim()}" is not a web address (https://…, mail or phone).`);
-    else links.push({ id: r.id, label: r.label.trim(), url });
+    else links.push({ id: r.id, label: r.label.trim(), url, ...(r.fav ? { fav: true } : {}) });
   });
   return { links, problems };
 }

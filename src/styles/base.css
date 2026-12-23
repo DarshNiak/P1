@@ -704,3 +704,13 @@ span.wfh-chip { cursor: default; }
 @media (max-width: 640px) { .link-edit { grid-template-columns: 1fr auto; } .link-edit > input:nth-child(2) { grid-column: 1; } .link-edit > .actions { grid-row: 1 / span 2; grid-column: 2; flex-direction: column; } }
 .rot-up { transform: rotate(-90deg); }
 .rot-down { transform: rotate(90deg); }
+.link-list li.with-fav { position: relative; display: flex; align-items: center; gap: 4px; }
+.link-list li.with-fav > a { flex: 1; min-width: 0; }
+.link-list li .pin { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; flex: none; }
+.link-list li .pin:hover { background: var(--surface-2); color: var(--text); }
+.link-list li .pin svg { width: 16px; height: 16px; }
+.link-list li .pin.on { color: var(--accent); }
+.link-list li .pin.on svg { fill: currentColor; }
+.fav-links { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.fav-links .btn { max-width: 260px; }
+.fav-links .btn svg { width: 14px; height: 14px; }

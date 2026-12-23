@@ -341,7 +341,7 @@ export const linkLabel = (l: { label?: string; url: string }) => l.label?.trim()
 /** Links as stored: each with an id, a safe address and a label; rows with no usable address are dropped. */
 export function normaliseLinks(r: unknown): LinkItem[] {
   if (!Array.isArray(r)) return [];
-  return r.slice(0, 100).map((l: any) => ({ id: str(l?.id, 64) || ulid(), label: str(l?.label, 80), url: cleanUrl(l?.url) })).filter(l => l.url);
+  return r.slice(0, 100).map((l: any) => ({ id: str(l?.id, 64) || ulid(), label: str(l?.label, 80), url: cleanUrl(l?.url), ...(l?.fav === true ? { fav: true } : {}) })).filter(l => l.url);
 }
 export function normaliseLinkGroup(r: Partial<LinkGroup>): Fields<LinkGroup> {
   const order = Number(r.order);

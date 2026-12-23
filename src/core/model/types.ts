@@ -303,7 +303,7 @@ export interface Scenario extends BaseRecord {
 }
 
 /** A link (opens in a new tab). Only http(s), mailto and tel addresses are kept. */
-export interface LinkItem { id: string; label: string; url: string }
+export interface LinkItem { id: string; label: string; url: string; /** Member links: shown at the top of their 1:1 */ fav?: boolean }
 
 /** The lead's own group of links in the sidebar (and the phone's More page). */
 export interface LinkGroup extends BaseRecord {

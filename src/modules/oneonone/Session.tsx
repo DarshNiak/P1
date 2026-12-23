@@ -30,7 +30,7 @@ import { growthCtx } from '../../app/data';
 import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
 import { LogForm } from '../learning/forms';
 import { ProjectsCard, ProjectsDone } from './Projects';
-import { MemberLinks } from '../members/MemberProfile';
+import { FavLinks } from '../../ui/links';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -148,6 +148,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
         <div class="grow"><h1 style={{ margin: 0 }}>1:1 with {m.shortName || m.name}</h1><p class="muted small" style={{ margin: 0 }}>{formatDate(o.date, { weekday: true })}</p></div>
         <Timer since={o.startedAt} />
       </div>
+      <FavLinks links={m.links} />
 
       <div class={`session ${isFull() ? 'with-context' : ''}`}>
         <div class="stack">
@@ -255,7 +256,6 @@ function Context({ m, o }: { m: Member; o: OneOnOne }) {
           ))}</ul>
         </Card>
       )}
-      <MemberLinks m={m} compact />
       <MemberReadiness m={m} compact />
       <Card title="Last 1:1s">
         {past.length === 0 ? <p class="muted small">This is the first one.</p> : (

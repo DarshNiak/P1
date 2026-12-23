@@ -130,9 +130,16 @@ export function MemberLinks({ m, compact }: { m: Member; compact?: boolean }) {
   const [editing, setEditing] = useState(false);
   const links = m.links ?? [];
   if (compact && !links.length) return null;
+  const toggleFav = (id: string) => {
+    const l = links.find(x => x.id === id);
+    if (!l) return;
+    const label = l.fav ? 'Removed from favourites' : 'Favourite: shown in 1:1s';
+    void run(label, () => app.cmd.update('member', m.id, { links: links.map(x => (x.id === id ? { ...x, fav: !x.fav || undefined } : x)) }, label));
+  };
   return (
     <Card title="Useful links" action={<button class="btn sm ghost" onClick={() => setEditing(true)}><Icon name={links.length ? 'edit' : 'plus'} />{links.length ? 'Edit' : 'Add link'}</button>}>
-      <LinkList links={links} empty="No links yet. Add their project wiki, timesheet, CV or the client's ticket queue." />
+      <LinkList links={links} onFav={compact ? undefined : toggleFav} empty="No links yet. Add their project wiki, timesheet, CV or the client's ticket queue." />
+      {!compact && links.length > 0 && !links.some(l => l.fav) && <p class="faint xs" style={{ margin: '6px 0 0' }}>Star a link to show it at the top of their 1:1s.</p>}
       {editing && <MemberLinksForm m={m} onClose={() => setEditing(false)} />}
     </Card>
   );

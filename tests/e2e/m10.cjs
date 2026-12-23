@@ -211,6 +211,17 @@ async function realPlan(d) {
   await sheet.getByRole('button', { name: 'Save' }).click();
   await sheet.waitFor({ state: 'detached' });
   check(await ul.getByRole('link', { name: 'Project wiki (opens in a new tab)' }).getAttribute('href') === 'https://wiki.example.com/client-run', 'member profile: useful link added');
+  await ul.getByRole('button', { name: 'Mark Project wiki as favourite' }).click();
+  await ul.getByRole('button', { name: 'Remove Project wiki from favourites' }).waitFor();
+  await d.evaluate(() => { location.hash = '#/one-on-one'; });
+  await d.getByRole('link', { name: /Test Member B/ }).first().click();
+  await d.getByRole('heading', { name: /^1:1 with / }).waitFor();
+  const favs = d.getByRole('navigation', { name: 'Favourite links' });
+  check(await favs.getByRole('link', { name: 'Project wiki (opens in a new tab)' }).getAttribute('href') === 'https://wiki.example.com/client-run', 'favourite link shows at the top of the 1:1');
+  await d.screenshot({ path: path.join(OUT, 'm10-favlinks.png'), clip: { x: 236, y: 0, width: 1130, height: 260 } });
+  await d.getByRole('button', { name: 'Discard' }).click();
+  await d.getByRole('button', { name: 'Discard' }).last().click();
+  await d.waitForURL(/#\/one-on-one$/);
   await side.getByRole('button', { name: 'Edit SAP systems' }).click();
   await sheet.getByRole('button', { name: 'Delete group' }).click();
   await d.getByRole('button', { name: 'Delete' }).last().click();
