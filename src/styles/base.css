@@ -771,3 +771,6 @@ body:has(.assistant) .fab { display: none; }
 /* masonry for two-column card grids (src/app/masonry.ts): small rows, each card spans what it needs */
 .grid2.masonry, .edit-grid.masonry { grid-auto-rows: 4px; row-gap: 0; align-items: start; }
 .grid2.masonry > *, .edit-grid.masonry > * { margin-bottom: 16px; }
+/* side-panel links: the star takes the place of the "opens in new tab" mark when shown */
+.nav-item.ext-item:hover .ext, .nav-item.ext-item:focus-within .ext, .nav-item.ext-item:has(.pin.on) .ext { visibility: hidden; }
+.nav-row.ext-item .ext { display: none; }

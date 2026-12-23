@@ -9,6 +9,19 @@ import { Sheet } from '../ui/Sheet';
 
 export const linkGroups = () => app.repo.list('linkGroup').slice().sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 
+/** Links starred in the side panel's groups, in group order: shown at the top of the panel and of More. */
+export const favGroupLinks = () => linkGroups().flatMap(g => g.links.filter(l => l.fav).map(l => ({ group: g, link: l })));
+
+/** Star or unstar a link inside a side-panel group (saved and synced; undo from the toast). */
+export function toggleGroupLinkFav(g: LinkGroup, linkId: string) {
+  const l = g.links.find(x => x.id === linkId);
+  if (!l) return;
+  const label = l.label || l.url;
+  const msg = l.fav ? `Removed ${label} from favourites` : `Added ${label} to favourites`;
+  const links = g.links.map(x => x.id !== linkId ? x : (x.fav ? (({ fav: _f, ...rest }) => rest)(x) : { ...x, fav: true }));
+  return run(msg, () => app.cmd.update('linkGroup', g.id, { links }, msg));
+}
+
 export function LinkGroupForm({ group, onClose }: { group?: LinkGroup; onClose: () => void }) {
   const [name, setName] = useState(group?.name ?? '');
   const [rows, setRows] = useDrafts(group?.links);

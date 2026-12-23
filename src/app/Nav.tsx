@@ -3,9 +3,10 @@
 // pins and open groups are remembered on this device.
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import type { LinkGroup } from '../core/model/types';
+import type { LinkGroup, LinkItem } from '../core/model/types';
+import { linkLabel } from '../core/model/validate';
 import { ExtLink } from '../ui/links';
-import { LinkGroupForm, linkGroups } from './LinkForms';
+import { LinkGroupForm, favGroupLinks, linkGroups, toggleGroupLinkFav } from './LinkForms';
 import { navItems } from '../modules';
 import type { NavDef, NavGroup } from '../modules/types';
 import { Icon } from '../ui/icons';
@@ -63,6 +64,21 @@ function Item({ n, path }: { n: NavDef; path: string }) {
   );
 }
 
+/** A link from a side-panel group, with a star that adds it to (or removes it from) the favourites at the top. */
+function LinkItemRow({ g, l }: { g: LinkGroup; l: LinkItem }) {
+  const name = linkLabel(l);
+  return (
+    <div class="nav-item ext-item">
+      <ExtLink l={l} />
+      <button type="button" class={`pin ${l.fav ? 'on' : ''}`} aria-pressed={!!l.fav} title={l.fav ? 'Remove from favourites' : 'Add to favourites (top of the panel)'}
+        aria-label={l.fav ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
+        onClick={e => { e.preventDefault(); e.stopPropagation(); void toggleGroupLinkFav(g, l.id); }}>
+        <Icon name="star" />
+      </button>
+    </div>
+  );
+}
+
 /** The lead's own link groups: fold like the others; the pencil edits; links open in a new tab. */
 function CustomGroups({ edit }: { edit: (g?: LinkGroup) => void }) {
   return (
@@ -79,7 +95,7 @@ function CustomGroups({ edit }: { edit: (g?: LinkGroup) => void }) {
               <button type="button" class="pin edit" aria-label={`Edit ${g.name}`} title="Edit group" onClick={() => edit(g)}><Icon name="edit" /></button>
             </div>
             {open && (g.links.length
-              ? g.links.map(l => <div key={l.id} class="nav-item"><ExtLink l={l} /></div>)
+              ? g.links.map(l => <LinkItemRow key={l.id} g={g} l={l} />)
               : <button type="button" class="nav-add" onClick={() => edit(g)}><Icon name="plus" />Add a link</button>)}
           </div>
         );
@@ -98,6 +114,7 @@ export function SideNav({ path }: { path: string }) {
   return (
     <>
       {top.map(n => <Item key={n.path} n={n} path={path} />)}
+      {favGroupLinks().map(({ group, link }) => <LinkItemRow key={`fav-${link.id}`} g={group} l={link} />)}
       {groups.map(g => {
         const here = g.items.some(n => isOnPath(path, n.path, n.match));
         const open = here || openGroups.value.includes(g.id);
@@ -131,12 +148,27 @@ export function MoreNav() {
       <PinBtn n={n} />
     </li>
   );
+  const linkRow = (g: LinkGroup, l: LinkItem) => (
+    <li key={l.id} class="nav-row ext-item">
+      <ExtLink l={l} class="row" />
+      <button type="button" class={`pin ${l.fav ? 'on' : ''}`} aria-pressed={!!l.fav} title={l.fav ? 'Remove from favourites' : 'Add to favourites'}
+        aria-label={l.fav ? `Remove ${linkLabel(l)} from favourites` : `Add ${linkLabel(l)} to favourites`} onClick={() => void toggleGroupLinkFav(g, l.id)}>
+        <Icon name="star" />
+      </button>
+    </li>
+  );
   const search = navItems().find(n => n.path === '/search');
   const [form, setForm] = useState<{ group?: LinkGroup } | null>(null);
   return (
     <>
       {search && <a class="btn block" href="#/search"><Icon name="search" />Search everything</a>}
       {extra.length > 0 && <section class="card"><div class="card-h"><h2>Main</h2></div><ul class="list">{extra.map(row)}</ul></section>}
+      {favGroupLinks().length > 0 && (
+        <section class="card">
+          <div class="card-h"><h2>Favourite links</h2></div>
+          <ul class="list">{favGroupLinks().map(({ group, link }) => linkRow(group, link))}</ul>
+        </section>
+      )}
       {groups.map(g => {
         const list = g.items.filter(n => !tabs.has(n.path));
         return list.length ? <section key={g.id} class="card"><div class="card-h"><h2>{g.label}</h2></div><ul class="list">{list.map(row)}</ul></section> : null;
@@ -144,12 +176,12 @@ export function MoreNav() {
       {linkGroups().map(g => (
         <section key={g.id} class="card">
           <div class="card-h"><h2>{g.name}</h2><button class="btn sm ghost" aria-label={`Edit ${g.name}`} onClick={() => setForm({ group: g })}><Icon name="edit" />Edit</button></div>
-          {g.links.length ? <ul class="list">{g.links.map(l => <li key={l.id}><ExtLink l={l} class="row" /></li>)}</ul> : <div class="card-pad"><p class="muted small" style={{ margin: 0 }}>No links yet.</p></div>}
+          {g.links.length ? <ul class="list">{g.links.map(l => linkRow(g, l))}</ul> : <div class="card-pad"><p class="muted small" style={{ margin: 0 }}>No links yet.</p></div>}
         </section>
       ))}
       <button class="btn block" onClick={() => setForm({})}><Icon name="plus" />Add link group</button>
       {form && <LinkGroupForm group={form.group} onClose={() => setForm(null)} />}
-      <p class="faint small">Tap ☆ to pin a page to the top of this list. Pins are kept on this device.</p>
+      <p class="faint small">Tap ☆ to pin a page to the top of this list (kept on this device), or to make a link a favourite (synced).</p>
     </>
   );
 }

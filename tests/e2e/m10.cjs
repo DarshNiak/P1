@@ -201,6 +201,20 @@ async function realPlan(d) {
   await sheet.getByRole('button', { name: 'Save' }).click();
   await sheet.waitFor({ state: 'detached' });
   check(!(await side.getByRole('link', { name: /Basis team/ }).count()), 'removing a link');
+  // favourite: the star puts the link at the top of the panel (and survives a reload: it is saved)
+  await side.getByRole('button', { name: 'Add Fiori launchpad to favourites' }).click();
+  await side.getByRole('button', { name: 'Remove Fiori launchpad from favourites' }).first().waitFor();
+  await side.getByRole('button', { name: /^SAP systems/ }).click(); // fold the group
+  const favTop = side.getByRole('link', { name: 'Fiori launchpad (opens in a new tab)' });
+  check(await favTop.count() === 1, 'a favourite link shows at the top of the side panel even with its group folded');
+  const ys = await Promise.all([favTop.boundingBox(), side.getByRole('button', { name: /^PEOPLE/i }).boundingBox()]);
+  check(ys[0].y < ys[1].y, 'favourites sit above the groups');
+  await d.reload();
+  check(await seen(side.getByRole('link', { name: 'Fiori launchpad (opens in a new tab)' })), 'favourite kept after reload');
+  await side.getByRole('button', { name: 'Remove Fiori launchpad from favourites' }).click();
+  await d.waitForTimeout(200);
+  check(!(await side.getByRole('link', { name: 'Fiori launchpad (opens in a new tab)' }).count()), 'unstarring takes it off the top');
+  await side.getByRole('button', { name: /^SAP systems/ }).click(); // reopen for what follows
   // member links
   await d.evaluate(() => { location.hash = '#/team'; });
   await d.locator('main .name').filter({ hasText: /Test Member B$/ }).first().click();
