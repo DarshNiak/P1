@@ -8,12 +8,12 @@ import { MemberPicker } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
 import { confirmDialog } from '../../ui/dialog';
 
-export function NoteForm({ note, memberIds, forOneOnOne, onClose, onSaved }: {
-  note?: Note; memberIds?: string[]; forOneOnOne?: boolean; onClose: () => void; onSaved?: (n: Note) => void;
+export function NoteForm({ note, memberIds, forOneOnOne, onClose, onSaved, text }: {
+  text?: string; note?: Note; memberIds?: string[]; forOneOnOne?: boolean; onClose: () => void; onSaved?: (n: Note) => void;
 }) {
   const [f, set] = useForm({
     memberIds: note?.memberIds ?? memberIds ?? [],
-    text: note?.text ?? '',
+    text: note?.text ?? text ?? '',
     forOneOnOne: note?.forOneOnOne ?? forOneOnOne ?? true,
   });
   const [problems, setProblems] = useState<string[]>([]);

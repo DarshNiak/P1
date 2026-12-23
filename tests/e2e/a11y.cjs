@@ -12,7 +12,7 @@ const log = m => console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)}s  ${m}`
 let failed = false;
 function check(cond, msg) { if (!cond) { failed = true; console.error(`  ✗ ${msg}`); } else log(`✓ ${msg}`); }
 
-const PAGES = ['/today', '/team', '/one-on-one', '/lead', '/lead/assessment', '/allocation', '/leave', '/goals', '/skills', '/learning',
+const PAGES = ['/today', '/assistant', '/team', '/one-on-one', '/lead', '/lead/assessment', '/allocation', '/leave', '/goals', '/skills', '/learning',
   '/pipeline', '/plan', '/plan/roadmap', '/plan/forecasts', '/events', '/reports', '/ai', '/wins', '/points', '/stakeholders', '/timesheets', '/settings', '/search', '/more'];
 
 async function audit(page, label) {

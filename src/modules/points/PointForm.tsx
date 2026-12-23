@@ -18,16 +18,16 @@ const keyOwner = (k: string): PointOwner => {
   return kind === 'member' ? { kind: 'member', id } : { kind: 'stakeholder', id };
 };
 
-export interface PointDefaults { memberIds?: string[]; owner?: PointOwner; audience?: PointAudience; source?: OpenPoint['source']; sourceId?: string }
+export interface PointDefaults { title?: string; due?: string; memberIds?: string[]; owner?: PointOwner; audience?: PointAudience; source?: OpenPoint['source']; sourceId?: string }
 
 export function PointForm({ point, defaults, onClose, onSaved }: { point?: OpenPoint; defaults?: PointDefaults; onClose: () => void; onSaved?: (p: OpenPoint) => void }) {
   const [f, set] = useForm({
-    title: point?.title ?? '',
+    title: point?.title ?? defaults?.title ?? '',
     detail: point?.detail ?? '',
     owner: ownerKey(point?.owner ?? defaults?.owner ?? { kind: 'me' }),
     audience: (point?.audience ?? defaults?.audience ?? (defaults?.memberIds?.length ? 'member' : 'team')) as PointAudience,
     memberIds: point?.memberIds ?? defaults?.memberIds ?? [],
-    due: point?.due,
+    due: point?.due ?? defaults?.due,
     priority: point?.priority ?? 'normal',
     status: (point?.status ?? 'open') as PointStatus,
     resolution: point?.resolution ?? '',

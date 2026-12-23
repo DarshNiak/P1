@@ -97,9 +97,9 @@ export function ItemForm({ item, memberId, onClose }: { item?: LearningItem; mem
   );
 }
 
-export function LogForm({ memberId, itemId, log, onClose, onSaved }: { memberId?: string; itemId?: string; log?: LearningLog; onClose: () => void; onSaved?: (l: LearningLog) => void }) {
+export function LogForm({ memberId, itemId, log, onClose, onSaved, hours }: { hours?: number; memberId?: string; itemId?: string; log?: LearningLog; onClose: () => void; onSaved?: (l: LearningLog) => void }) {
   const today = todayISO();
-  const [f, set] = useForm({ memberId: log?.memberId ?? memberId ?? '', on: (log?.on ?? today) as string | undefined, hours: log?.hours, itemId: log?.itemId ?? itemId ?? '', note: log?.note ?? '' });
+  const [f, set] = useForm({ memberId: log?.memberId ?? memberId ?? '', on: (log?.on ?? today) as string | undefined, hours: log?.hours ?? hours, itemId: log?.itemId ?? itemId ?? '', note: log?.note ?? '' });
   const [problems, setProblems] = useState<string[]>([]);
   const items = itemsOf(app.repo.list('learningItem'), f.memberId).filter(i => isOpenItem(i) || i.id === f.itemId);
   const save = async (e?: Event) => {

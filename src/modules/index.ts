@@ -22,10 +22,12 @@ import { membersModule } from './members';
 import { settingsModule } from './settings';
 import { stakeholdersModule } from './stakeholders';
 import { todayModule } from './today';
+import { assistantModule } from './assistant';
 import type { ModuleManifest, NavDef, RouteDef, TodayCardDef } from './types';
 
 export const MODULES: ModuleManifest[] = [
   todayModule,
+  assistantModule,
   membersModule,
   oneOnOneModule,
   leadModule,

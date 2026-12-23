@@ -11,13 +11,13 @@ import { Icon } from '../../ui/icons';
 import { MemberPicker } from '../../ui/pickers';
 import { Sheet } from '../../ui/Sheet';
 
-export function WinForm({ win, memberIds, onClose, onSaved, sourceLabel }: {
-  win?: Win; memberIds?: string[]; onClose: () => void; onSaved?: (w: Win) => void; sourceLabel?: string;
+export function WinForm({ win, memberIds, onClose, onSaved, sourceLabel, title, date }: {
+  win?: Win; memberIds?: string[]; onClose: () => void; onSaved?: (w: Win) => void; sourceLabel?: string; title?: string; date?: string;
 }) {
   const [f, set] = useForm({
     memberIds: win?.memberIds ?? memberIds ?? [],
-    title: win?.title ?? '',
-    date: win?.date ?? todayISO(),
+    title: win?.title ?? title ?? '',
+    date: win?.date ?? date ?? todayISO(),
     size: (win?.size ?? 'small') as WinSize,
     category: (win?.category ?? 'delivery') as WinCategory,
     detail: win?.detail ?? '',

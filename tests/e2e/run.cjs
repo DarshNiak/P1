@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
 server.listen(0, '127.0.0.1', () => {
   const env = { ...process.env, URL: `http://127.0.0.1:${server.address().port}/` };
   const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
-  const scripts = sync ? ['sync'] : only ? [only] : ['smoke', 'm1', 'm3', 'manual', 'm4', 'm5', 'lock', 'faceid', 'm6', 'm7', 'm8', 'm9', 'm10', 'a11y'];
+  const scripts = sync ? ['sync'] : only ? [only] : ['smoke', 'm1', 'm3', 'manual', 'm4', 'm5', 'lock', 'faceid', 'm6', 'm7', 'm8', 'm9', 'm10', 'assistant', 'a11y'];
   const next = code => {
     const s = scripts.shift();
     if (code !== 0 || !s) { server.close(); process.exit(code ?? 1); }

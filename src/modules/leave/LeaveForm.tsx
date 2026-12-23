@@ -13,14 +13,14 @@ import { Sheet } from '../../ui/Sheet';
 const kindOptions = (Object.keys(LEAVE_KIND_LABELS) as LeaveKind[]).map(k => ({ value: k, label: LEAVE_KIND_LABELS[k] }));
 const statusOptions = (Object.keys(LEAVE_STATUS_LABELS) as LeaveStatus[]).map(k => ({ value: k, label: LEAVE_STATUS_LABELS[k] }));
 
-export function LeaveForm({ leave, memberId, start, onClose }: { leave?: Leave; memberId?: string; start?: string; onClose: () => void }) {
+export function LeaveForm({ leave, memberId, start, end: endIn, kind, onClose }: { leave?: Leave; memberId?: string; start?: string; end?: string; kind?: LeaveKind; onClose: () => void }) {
   const today = todayISO();
   const first = leave?.start ?? start ?? addDays(today, 1);
   const [f, set] = useForm({
     memberId: leave?.memberId ?? memberId ?? '',
-    kind: (leave?.kind ?? 'planned') as LeaveKind,
+    kind: (leave?.kind ?? kind ?? 'planned') as LeaveKind,
     start: first as string | undefined,
-    end: (leave?.end ?? first) as string | undefined,
+    end: (leave?.end ?? endIn ?? first) as string | undefined,
     halfStart: !!leave?.halfStart,
     halfEnd: !!leave?.halfEnd,
     status: (leave?.status ?? 'approved') as LeaveStatus,
