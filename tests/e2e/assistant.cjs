@@ -41,8 +41,11 @@ const seen = loc => loc.first().waitFor({ timeout: 4000 }).then(() => true, () =
   await box.press('ArrowDown');
   await box.press('Enter');
   check(await box.inputValue() === '@Test Member B ', 'Enter picks the person (full name when short names clash)');
-  check(!(await d.locator('.person-acts').count()), 'no suggestion buttons after picking a person');
-  await box.pressSequentially('win: led the cutover rehearsal');
+  const acts = d.getByLabel('What to do with Test');
+  check(await seen(acts.getByRole('button', { name: 'Log a win' })) && await seen(acts.getByRole('button', { name: 'Start 1:1' })), 'after picking, actions for that person are offered');
+  await acts.getByRole('button', { name: 'Log a win' }).click();
+  check(await box.inputValue() === '@Test Member B win: ', '"Log a win" starts the sentence');
+  await box.pressSequentially('led the cutover rehearsal');
   await box.press('Enter');
   let card = lastBot().locator('.confirm-card');
   check(await seen(card.getByText('Led the cutover rehearsal')) && await seen(card.getByText('Test Member B')), 'win confirm card with title and person');

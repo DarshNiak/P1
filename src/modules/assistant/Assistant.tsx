@@ -15,13 +15,14 @@ import { LogForm } from '../learning/forms';
 import { NoteForm } from '../capture/NoteForm';
 import { PointForm } from '../points/PointForm';
 import { WinForm } from '../wins/WinForm';
-import { SLASH, handle, respond, type Act, type FormReq, type Reply } from './brain';
+import { SLASH, handle, personActs, respond, type Act, type FormReq, type Reply } from './brain';
 
 interface Msg { id: number; me?: string; reply?: Reply; saved?: string; problems?: string[]; cancelled?: boolean }
 const history = signal<Msg[]>([]);
 let seq = 0;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const nm = (m: Member) => m.shortName || m.name;
 
 /** The @name being typed at the caret, if any: spaces are allowed while the text still starts someone's name. */
 function mentionAt(v: string, caret: number, names: string[]): { start: number; q: string } | null {
@@ -53,6 +54,9 @@ export function AssistantPage() {
   // the name is already typed in full and fits one person: no list, so Enter sends
   const complete = men && peopleSugg.length === 1 && [handle(peopleSugg[0]), peopleSugg[0].name].some(n => norm(n) === norm(men.q.trim()));
   const listLen = men ? (complete ? 0 : peopleSugg.length) : slashSugg.length;
+  // a person picked and nothing else typed: offer what to do with them
+  const only = text.trim().match(/^@(.+)$/);
+  const picked = only ? people.find(m => norm(handle(m)) === norm(only[1].trim())) ?? people.find(m => norm(m.name) === norm(only[1].trim())) : undefined;
 
   // put the caret where it belongs once the new text is on screen
   const pendingCaret = useRef<number | null>(null);
@@ -127,6 +131,11 @@ export function AssistantPage() {
               </li>
             ))}
           </ul>
+        )}
+        {picked && !listLen && (
+          <div class="chips person-acts" aria-label={`What to do with ${nm(picked)}`}>
+            {personActs(picked).map((a, i) => a.kind === 'link' ? null : <button key={i} type="button" class="btn sm" onClick={() => runAct(a)}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
+          </div>
         )}
         <form class="chat-bar" onSubmit={e => { e.preventDefault(); send(); }}>
           <input ref={input} class="input" aria-label="Message the assistant" placeholder="Ask or tell… (@ for people, / for actions)" value={text} autoComplete="off"
