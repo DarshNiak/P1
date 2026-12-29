@@ -69,6 +69,19 @@ export function doneOneOnOnes(all: OneOnOne[], memberId: string): OneOnOne[] {
   return (idx.get(memberId) ?? []).slice();
 }
 
+const missedIndex = new WeakMap<OneOnOne[], Map<string, OneOnOne[]>>();
+/** A member's missed / cancelled 1:1s, newest first. */
+export function missedOneOnOnes(all: OneOnOne[], memberId: string): OneOnOne[] {
+  let idx = missedIndex.get(all);
+  if (!idx) {
+    idx = new Map();
+    for (const o of all) { if (o.status !== 'missed' || !o.withMemberId) continue; const a = idx.get(o.withMemberId); if (a) a.push(o); else idx.set(o.withMemberId, [o]); }
+    for (const a of idx.values()) a.sort((x, y) => y.date.localeCompare(x.date) || y.updatedAt.localeCompare(x.updatedAt));
+    missedIndex.set(all, idx);
+  }
+  return (idx.get(memberId) ?? []).slice();
+}
+
 export function draftFor(all: OneOnOne[], who: { memberId?: string; stakeholderId?: string }): OneOnOne | undefined {
   return all.filter(o => o.status === 'draft' && (who.memberId ? o.withMemberId === who.memberId : o.withStakeholderId === who.stakeholderId))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -76,6 +89,8 @@ export function draftFor(all: OneOnOne[], who: { memberId?: string; stakeholderI
 
 export interface OneOnOneTiming {
   last?: ISODate;
+  /** A 1:1 missed since the last one held: when, and who was unavailable; the due date follows its new date */
+  missed?: OneOnOne;
   /** Days since the last 1:1 (undefined: never) */
   daysSince?: number;
   /** When the next one is due: the agreed next date, else last + cadence, else today */
@@ -86,6 +101,11 @@ export interface OneOnOneTiming {
 
 export function oneOnOneTiming(m: Member, all: OneOnOne[], today: ISODate): OneOnOneTiming {
   const [last] = doneOneOnOnes(all, m.id);
+  const missed = missedOneOnOnes(all, m.id).find(o => !last || o.date >= last.date);
+  if (missed) {
+    const dueOn = missed.nextDate ?? addDays(missed.date, m.oneOnOneCadenceDays);
+    return { last: last?.date, daysSince: last ? daysBetween(last.date, today) : undefined, missed, dueOn, overdueBy: daysBetween(dueOn, today) };
+  }
   if (!last) return { dueOn: today, overdueBy: 0 };
   const dueOn = last.nextDate ?? addDays(last.date, m.oneOnOneCadenceDays);
   return { last: last.date, daysSince: daysBetween(last.date, today), dueOn, overdueBy: daysBetween(dueOn, today) };

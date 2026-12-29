@@ -58,7 +58,7 @@ export function AgendaCard() {
   const team = members();
   if (!team.length) return null;
   const soon = addDays(d.today, 6);
-  const due = byOneOnOneUrgency(team, d.oneOnOnes, d.today).filter(x => draftFor(d.oneOnOnes, { memberId: x.member.id }) || !x.timing.last || x.timing.dueOn <= soon).slice(0, isFull() ? 10 : 4);
+  const due = byOneOnOneUrgency(team, d.oneOnOnes, d.today).filter(x => draftFor(d.oneOnOnes, { memberId: x.member.id }) || (!x.timing.last && !x.timing.missed) || x.timing.dueOn <= soon).slice(0, isFull() ? 10 : 4);
   const points = d.points.filter(p => isOpen(p) && p.due && p.due <= addDays(d.today, 3)).sort(sortPoints).slice(0, 5);
   if (!due.length && !points.length) return null;
   return (
@@ -68,7 +68,7 @@ export function AgendaCard() {
           <li key={m.id}><a class="row" href={`#/one-on-one/start/${m.id}`}>
             <Avatar name={m.name} colour={m.colour} size="sm" />
             <div class="grow"><div class="t">1:1 {m.shortName || m.name}</div>
-              <div class="s">{draftFor(d.oneOnOnes, { memberId: m.id }) ? 'in progress' : !t.last ? 'first 1:1' : t.overdueBy > 0 ? `${t.overdueBy} d overdue` : `due ${relativeDays(t.dueOn, d.today)}`}</div></div>
+              <div class="s">{draftFor(d.oneOnOnes, { memberId: m.id }) ? 'in progress' : t.missed && t.overdueBy <= 0 ? `missed, moved to ${relativeDays(t.dueOn, d.today)}` : !t.last && !t.missed ? 'first 1:1' : t.overdueBy > 0 ? `${t.overdueBy} d overdue` : `due ${relativeDays(t.dueOn, d.today)}`}</div></div>
             <Icon name="chevron-right" class="chev" />
           </a></li>
         ))}

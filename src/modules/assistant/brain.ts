@@ -406,10 +406,10 @@ function wfhQ(p: Parsed, m: Member | undefined, now: ISODate): Reply {
 // ---------------- lists
 function oneOnOnes(now: ISODate, m?: Member): Reply {
   if (m) { const t = oneOnOneTiming(m, allOneOnOnes(), now); return { text: t.last ? `Last 1:1 with ${nm(m)}: ${d(t.last)}; next due ${d(t.dueOn)}.` : `No 1:1 with ${nm(m)} yet.`, acts: [{ kind: 'go', label: `Start 1:1 with ${nm(m)}`, icon: 'chat', path: `/one-on-one/start/${m.id}`, primary: true }] }; }
-  const list = byOneOnOneUrgency(team(), allOneOnOnes(), now).filter(x => !x.timing.last || x.timing.overdueBy >= -3);
+  const list = byOneOnOneUrgency(team(), allOneOnOnes(), now).filter(x => (!x.timing.last && !x.timing.missed) || x.timing.overdueBy >= -3);
   return {
     text: list.length ? '1:1s due or overdue:' : 'All 1:1s are on track.',
-    lines: list.map(x => ({ t: x.member.name, s: !x.timing.last ? 'never met 1:1' : x.timing.overdueBy > 0 ? `overdue by ${plural(x.timing.overdueBy, 'day')}` : x.timing.overdueBy === 0 ? 'due today' : `due ${formatDate(x.timing.dueOn, { year: false })}`, path: `/one-on-one/start/${x.member.id}` })),
+    lines: list.map(x => ({ t: x.member.name, s: !x.timing.last && !x.timing.missed ? 'never met 1:1' : x.timing.missed && x.timing.overdueBy <= 0 ? `missed, moved to ${formatDate(x.timing.dueOn, { year: false })}` : x.timing.overdueBy > 0 ? `overdue by ${plural(x.timing.overdueBy, 'day')}` : x.timing.overdueBy === 0 ? 'due today' : `due ${formatDate(x.timing.dueOn, { year: false })}`, path: `/one-on-one/start/${x.member.id}` })),
     acts: list.slice(0, 3).map(x => ({ kind: 'go', label: `1:1 with ${handle(x.member)}`, icon: 'chat', path: `/one-on-one/start/${x.member.id}` } as Act)),
   };
 }

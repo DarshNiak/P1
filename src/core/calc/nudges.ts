@@ -36,7 +36,7 @@ export const RULES: { id: string; label: string; run: (d: TeamData) => Nudge[] }
     id: 'R01', label: '1:1 overdue',
     run: d => d.members.flatMap(m => {
       const t = oneOnOneTiming(m, d.oneOnOnes, d.today);
-      if (!t.last) {
+      if (!t.last && !t.missed) {
         // a member added in the last few days is not "overdue" yet
         if (daysBetween(m.createdAt.slice(0, 10), d.today) < ONE_ON_ONE_GRACE) return [];
         return [{ key: `R01:${m.id}:first`, rule: 'R01', priority: 'week', title: `First 1:1 with ${name(m)}`,
@@ -45,7 +45,9 @@ export const RULES: { id: string; label: string; run: (d: TeamData) => Nudge[] }
       }
       if (t.overdueBy <= ONE_ON_ONE_GRACE) return [];
       return [{ key: `R01:${m.id}:${t.dueOn}`, rule: 'R01', priority: t.overdueBy > 14 ? 'now' : 'week',
-        title: `1:1 overdue: ${name(m)}`, why: `Last 1:1 ${t.daysSince} days ago (every ${m.oneOnOneCadenceDays} days).`, memberIds: [m.id],
+        title: `1:1 overdue: ${name(m)}`, why: t.missed
+          ? `The 1:1 on ${t.missed.date} was missed; it was moved to ${t.dueOn}.${t.last ? ` Last held ${t.daysSince} days ago.` : ''}`
+          : `Last 1:1 ${t.daysSince} days ago (every ${m.oneOnOneCadenceDays} days).`, memberIds: [m.id],
         actions: [{ label: 'Start 1:1', href: `#/one-on-one/start/${m.id}` }], playbook: 'great-1on1' } satisfies Nudge];
     }),
   },

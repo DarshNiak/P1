@@ -5,7 +5,7 @@ import { addDays, daysBetween, formatDate, todayISO } from '../../core/dates';
 import { followUpMessage, oneOnOneSummary } from '../../core/calc/lead';
 import { doneOneOnOnes, isOpen, lastPulse, lastWinDate, pointsOfMember, promptTopics, sortPoints, winsOf } from '../../core/calc/people';
 import { PULSE_FACES, QUESTIONS, TOPIC_LABELS } from '../../core/content/coach';
-import type { Goal, Member, Note, OneOnOne, OpenPoint, PersonalItem, Pulse, Scale5 } from '../../core/model/types';
+import { MISSED_BY_LABELS, type Goal, type Member, type Note, type OneOnOne, type OpenPoint, type PersonalItem, type Pulse, type Scale5 } from '../../core/model/types';
 import { copyText } from '../../app/clipboard';
 import { allNotes, allOneOnOnes, allPoints, allWins } from '../../app/data';
 import { isFull } from '../../app/prefs';
@@ -31,6 +31,7 @@ import { CheckInSheet, GoalBar, HealthChip } from '../goals/bits';
 import { LogForm } from '../learning/forms';
 import { ProjectsCard, ProjectsDone } from './Projects';
 import { FavLinks } from '../../ui/links';
+import { MissedForm } from './Missed';
 
 const quiet = { undoable: false } as const;
 async function patch(o: OneOnOne, fields: Partial<OneOnOne>) {
@@ -83,14 +84,27 @@ export function OneOnOneSession({ params }: { params: Record<string, string> }) 
   if (!o) return <div class="page"><Card><Empty icon="chat" title="This 1:1 no longer exists" action={<a class="btn" href="#/one-on-one">All 1:1s</a>} /></Card></div>;
   const m = o.withMemberId ? app.repo.find('member', o.withMemberId) : undefined;
   if (!m) return <div class="page"><Card><Empty icon="chat" title="This person was removed" /></Card></div>;
-  return o.status === 'done' ? <DoneView o={o} m={m} /> : <Live o={o} m={m} />;
+  return o.status === 'done' ? <DoneView o={o} m={m} /> : o.status === 'missed' ? <MissedView o={o} m={m} /> : <Live o={o} m={m} />;
+}
+
+function MissedView({ o, m }: { o: OneOnOne; m: Member }) {
+  const [edit, setEdit] = useState(false);
+  return (
+    <div class="page narrow">
+      <div class="page-head"><div class="grow"><h1>1:1 with {m.shortName || m.name}: missed</h1>
+        <p class="muted small">Planned for {formatDate(o.date)} · {MISSED_BY_LABELS[o.missedBy ?? 'other'].toLowerCase()}{o.nextDate ? ` · moved to ${formatDate(o.nextDate)}` : ''}</p></div></div>
+      {o.summary && <Card><p style={{ margin: 0 }}>{o.summary}</p></Card>}
+      <div class="actions"><button class="btn" onClick={() => setEdit(true)}><Icon name="edit" />Edit</button><a class="btn primary" href={`#/one-on-one/start/${m.id}`}><Icon name="chat" />Start the 1:1 now</a><a class="btn ghost" href={`#/member/${m.id}`}>To {m.shortName || m.name}'s profile</a></div>
+      {edit && <MissedForm m={m} o={o} onClose={() => setEdit(false)} />}
+    </div>
+  );
 }
 
 function Live({ o, m }: { o: OneOnOne; m: Member }) {
   const today = todayISO();
   const [notes, setNotes] = useState(o.notes);
   const saved = useRef(o.notes);
-  const [sheet, setSheet] = useState<null | 'point' | 'win' | 'note' | 'finish' | 'learning' | { point: OpenPoint } | { goal: Goal }>(null);
+  const [sheet, setSheet] = useState<null | 'point' | 'win' | 'note' | 'finish' | 'learning' | 'missed' | { point: OpenPoint } | { goal: Goal }>(null);
   const [qi, setQi] = useState(0);
   const latest = useRef(o);
   latest.current = o;
@@ -227,6 +241,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
 
       <div class="finish-bar actions">
         <button class="btn ghost danger" onClick={discard}>Discard</button>
+        <button class="btn ghost" onClick={async () => { await flush(); setSheet('missed'); }} title="Someone was unavailable: close it and set a new date">Didn't happen</button>
         <span class="spacer" />
         <button class="btn primary" onClick={async () => { await flush(); setSheet('finish'); }}><Icon name="check" />Finish 1:1</button>
       </div>
@@ -237,6 +252,7 @@ function Live({ o, m }: { o: OneOnOne; m: Member }) {
       {sheet && typeof sheet === 'object' && 'point' in sheet && <PointForm point={sheet.point} onClose={() => setSheet(null)} />}
       {sheet && typeof sheet === 'object' && 'goal' in sheet && <CheckInSheet goal={sheet.goal} onClose={() => setSheet(null)} />}
       {sheet === 'learning' && <LogForm memberId={m.id} onClose={() => setSheet(null)} onSaved={l => addCreated(l.id)} />}
+      {sheet === 'missed' && <MissedForm m={m} o={app.repo.find('oneOnOne', o.id) ?? o} onClose={() => setSheet(null)} onSaved={() => go(`/member/${m.id}`)} />}
       {sheet === 'finish' && <Finish o={app.repo.find('oneOnOne', o.id) ?? o} m={m} onClose={() => setSheet(null)} />}
     </div>
   );

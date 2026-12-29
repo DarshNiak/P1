@@ -790,3 +790,10 @@ body:has(.assistant) .fab { display: none; }
 .toast > span:first-child, .toast > div:first-child { min-width: 0; }
 .lib-no { color: var(--text-3); font-variant-numeric: tabular-nums; margin-right: 6px; }
 .row-no { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+/* 1:1 list: "Missed" next to each person */
+.pick-row { display: flex; align-items: center; gap: 4px; }
+.pick-row > .row { flex: 1; min-width: 0; }
+.pick-row > .missed-btn { flex: none; color: var(--text-2); }
+.plain-row { width: 100%; background: none; border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.pick-row > .missed-btn svg { width: 16px; height: 16px; }
+@media (max-width: 640px) { .pick-row > .missed-btn { padding: 0 10px; } .pick-row > .missed-btn .lbl { display: none; } }

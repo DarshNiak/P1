@@ -146,7 +146,10 @@ export interface OneOnOne extends BaseRecord {
   /** When the session was started (ISO time), for the timer */
   startedAt?: string;
   minutes?: number;
-  status: 'draft' | 'done';
+  /** missed: it did not happen (someone was unavailable); `nextDate` is the new date, `summary` a short note */
+  status: 'draft' | 'done' | 'missed';
+  /** For a missed 1:1: who was unavailable */
+  missedBy?: MissedBy;
   pulse: Pulse;
   notes: string;
   /** Records created during the session (points, wins, notes) */
@@ -158,6 +161,10 @@ export interface OneOnOne extends BaseRecord {
   /** Per allocated project: how it is going for them and what was said */
   projects?: ProjectCheck[];
 }
+
+export type MissedBy = 'member' | 'me' | 'both' | 'other';
+export const MISSED_BY_LABELS: Record<MissedBy, string> = { member: 'They were unavailable', me: 'I was unavailable', both: 'Both of us', other: 'Other reason' };
+export const MISSED_BY_SHORT: Record<MissedBy, string> = { member: 'they were unavailable', me: 'I was unavailable', both: 'both unavailable', other: 'cancelled' };
 
 export type ProjectHealth = 'good' | 'concern' | 'risk';
 export const PROJECT_HEALTH_LABELS: Record<ProjectHealth, string> = { good: 'On track', concern: 'Some concerns', risk: 'At risk' };

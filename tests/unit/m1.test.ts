@@ -38,6 +38,27 @@ describe('1:1 timing', () => {
     expect(oneOnOneTiming(m, [one('o1', 'm1', '2026-12-20', { nextDate: '2027-01-10' })], '2027-01-06').overdueBy).toBe(-4);
     expect(oneOnOneTiming(m, [one('o1', 'm1', '2026-12-20', { status: 'draft' })], '2027-01-06').last).toBeUndefined();
   });
+  it('a missed 1:1 is not held, and moves the due date to its new date', () => {
+    const m = member('m1', 'Asha', { oneOnOneCadenceDays: 14 });
+    const held = one('o1', 'm1', '2026-12-10');
+    const missed = one('x1', 'm1', '2026-12-24', { status: 'missed', missedBy: 'member', nextDate: '2027-01-08', summary: 'On leave' });
+    expect(missed.status).toBe('missed');
+    expect(missed.missedBy).toBe('member');
+    const t = oneOnOneTiming(m, [held, missed], '2027-01-06');
+    expect(t).toMatchObject({ last: '2026-12-10', dueOn: '2027-01-08', overdueBy: -2 });
+    expect(t.missed?.id).toBe('x1');
+    // without a new date: cadence from the planned day
+    expect(oneOnOneTiming(m, [held, { ...missed, nextDate: undefined }], '2027-01-06').dueOn).toBe('2027-01-07');
+    // a 1:1 held after the missed one takes over
+    expect(oneOnOneTiming(m, [held, missed, one('o2', 'm1', '2027-01-05')], '2027-01-06')).toMatchObject({ last: '2027-01-05', dueOn: '2027-01-19' });
+    expect(oneOnOneTiming(m, [held, missed, one('o2', 'm1', '2027-01-05')], '2027-01-06').missed).toBeUndefined();
+    // never held, but missed: not a "first 1:1" any more, due on the new date
+    const t2 = oneOnOneTiming(m, [missed], '2027-01-06');
+    expect(t2.last).toBeUndefined();
+    expect(t2.dueOn).toBe('2027-01-08');
+    // the reason is kept only for missed ones
+    expect(one('o3', 'm1', '2027-01-05', { missedBy: 'me' }).missedBy).toBeUndefined();
+  });
   it('puts never-met then most overdue first', () => {
     const d = data({ members: [member('a', 'A'), member('b', 'B'), member('c', 'C')], oneOnOnes: [one('1', 'a', '2026-12-01'), one('2', 'b', '2026-12-30')] });
     expect(byOneOnOneUrgency(d.members, d.oneOnOnes, d.today).map(x => x.member.id)).toEqual(['c', 'a', 'b']);
@@ -73,6 +94,10 @@ describe('nudges', () => {
     const n = run('R01', d);
     expect(n.map(x => x.title)).toEqual(['1:1 overdue: Asha']);
     expect(n[0].priority).toBe('now');
+    // missed and moved: quiet until the new date has passed (plus grace), then says it was missed
+    const mis = (next: string) => data({ members: [member('m1', 'Asha')], oneOnOnes: [one('o', 'm1', '2026-12-01'), one('x', 'm1', '2026-12-20', { status: 'missed', missedBy: 'me', nextDate: next })] });
+    expect(run('R01', mis('2027-01-08'))).toEqual([]);
+    expect(run('R01', mis('2026-12-27'))[0].why).toContain('was missed');
     const d2 = data({ members: [member('m9', 'Zed')] });
     expect(run('R01', d2)[0].title).toBe('First 1:1 with Zed');
   });
